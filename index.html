@@ -1,0 +1,2870 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CHRONO IRIS" />
+  <meta name="theme-color" content="#06030f" />
+  <title>AETHER // 未來科技光圈計時器</title>
+  <link rel="apple-touch-icon" href="app-icon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="app-icon.png" />
+  <link rel="icon" type="image/png" href="app-icon.png" />
+  <link rel="shortcut icon" href="app-icon.png" />
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- 科技等寬字體與繁體中文無襯線字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-deep: #06030f;
+      --neon-light: #f3e8ff;
+      --neon-primary: #d8b4fe;
+      --neon-mid: #c084fc;
+      --neon-accent: #e879f9;
+      --neon-vivid: #a855f7;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html {
+      min-height: 100dvh;
+      background-color: var(--bg-deep);
+      scrollbar-width: thin;
+      scrollbar-color: #c084fc rgba(18, 12, 36, 0.78);
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100dvh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      background-color: var(--bg-deep);
+      color: #f5f3ff;
+      font-family: 'Noto Sans TC', sans-serif;
+      touch-action: manipulation;
+      display: flex;
+      flex-direction: column;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+    }
+
+    /* 全域頁面 Neon 淺紫科技卷軸 */
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    html::-webkit-scrollbar-track,
+    body::-webkit-scrollbar-track {
+      background: rgba(14, 8, 30, 0.85);
+      border-left: 1px solid rgba(216, 180, 254, 0.14);
+    }
+    html::-webkit-scrollbar-thumb,
+    body::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #e9d5ff 0%, #c084fc 50%, #e879f9 100%);
+      border-radius: 999px;
+      border: 2px solid rgba(14, 8, 30, 0.9);
+    }
+
+    .font-tech {
+      font-family: 'Orbitron', 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 科技網格背景、掃描線與深邃星雲光暈 */
+    .cyber-bg {
+      background-color: var(--bg-deep);
+      background-image: 
+        radial-gradient(circle at 50% 45%, rgba(168, 85, 247, 0.17) 0%, rgba(88, 28, 135, 0.08) 42%, rgba(6, 3, 15, 1) 82%),
+        linear-gradient(rgba(216, 180, 254, 0.032) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(216, 180, 254, 0.032) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+      background-position: center center;
+      background-attachment: fixed;
+    }
+
+    .holo-scanlines {
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(216, 180, 254, 0.022) 0px,
+        rgba(216, 180, 254, 0.022) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+    }
+
+    /* Neon 發光文字與按鈕質感 (靜態優化以減少重繪) */
+    .neon-text-glow {
+      color: #f5f3ff;
+      text-shadow:
+        0 0 8px rgba(216, 180, 254, 0.85),
+        0 0 22px rgba(192, 132, 252, 0.6);
+    }
+
+    .neon-box-glow {
+      box-shadow:
+        0 0 18px rgba(192, 132, 252, 0.16),
+        inset 0 0 14px rgba(216, 180, 254, 0.08);
+    }
+
+    .neon-btn-primary {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.82) 0%, rgba(232, 121, 249, 0.76) 100%);
+      border: 1px solid rgba(243, 232, 255, 0.72);
+      box-shadow:
+        0 0 18px rgba(192, 132, 252, 0.5),
+        inset 0 0 12px rgba(255, 255, 255, 0.25);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+      will-change: transform;
+      transform: translate3d(0, 0, 0);
+    }
+
+    .neon-btn-primary:hover {
+      box-shadow:
+        0 0 26px rgba(232, 121, 249, 0.78),
+        inset 0 0 16px rgba(255, 255, 255, 0.35);
+      transform: translate3d(0, -1px, 0);
+    }
+
+    .neon-btn-primary:active {
+      transform: scale3d(0.96, 0.96, 1);
+    }
+
+    /* GPU 合成層強制提升，消除高幀率渲染卡頓 */
+    .gpu-layer {
+      will-change: transform;
+      transform: translate3d(0, 0, 0);
+      backface-visibility: hidden;
+    }
+
+    /* 自適應所有裝置比例的主舞台與光圈尺寸 */
+    .responsive-shell {
+      width: 100%;
+      max-width: clamp(320px, 94vw, 540px);
+      margin: auto;
+      padding: clamp(0.85rem, 2.4vh, 1.75rem) clamp(0.85rem, 3.5vw, 1.5rem);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: clamp(0.65rem, 2vh, 1.25rem);
+    }
+
+    .aperture-fluid-box {
+      width: min(74vw, 48dvh, 340px);
+      height: min(74vw, 48dvh, 340px);
+      flex-shrink: 0;
+      perspective: 900px;
+    }
+
+    .fluid-time-readout {
+      font-size: clamp(1.7rem, min(8vw, 6dvh), 2.65rem);
+    }
+
+    /* 橫向手機 / 矮螢幕視窗自適應並排排版 */
+    @media (max-height: 560px) and (orientation: landscape) {
+      .responsive-shell {
+        max-width: min(94vw, 880px);
+        padding-top: 0.65rem;
+        padding-bottom: 0.85rem;
+      }
+      .landscape-split-section {
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: clamp(1rem, 3vw, 2.25rem) !important;
+      }
+      .aperture-fluid-box {
+        width: min(40vw, 65dvh, 255px);
+        height: min(40vw, 65dvh, 255px);
+      }
+      .landscape-side-panel {
+        flex: 1;
+        max-width: 390px;
+        margin-top: 0 !important;
+      }
+      .fluid-time-readout {
+        font-size: clamp(1.45rem, 4.3vw, 2.2rem);
+      }
+    }
+
+    @keyframes coreBreathing {
+      0%, 100% {
+        transform: scale3d(0.96, 0.96, 1);
+        opacity: 0.85;
+      }
+      50% {
+        transform: scale3d(1.06, 1.06, 1);
+        opacity: 1;
+      }
+    }
+
+    @keyframes alarmPulseRing {
+      0%, 100% { 
+        opacity: 0.35;
+        transform: scale3d(1, 1, 1);
+      }
+      50% { 
+        opacity: 1;
+        transform: scale3d(1.03, 1.03, 1);
+      }
+    }
+
+    .core-breathe {
+      transform-origin: 180px 180px;
+      animation: coreBreathing 2.6s ease-in-out infinite;
+      will-change: transform, opacity;
+    }
+
+    .alarm-active #progressRing {
+      stroke: #f5d0fe;
+    }
+    .alarm-active #alarmAuraCircle {
+      opacity: 1;
+      transform-origin: 180px 180px;
+      animation: alarmPulseRing 0.65s ease-in-out infinite;
+    }
+
+    /* 12片機械光圈葉片交錯開合與漩渦旋轉過渡 */
+    .iris-blade-unit {
+      transform-origin: 180px 180px;
+      transition: transform 0.82s cubic-bezier(0.22, 1.25, 0.45, 1), opacity 0.6s ease;
+      transition-delay: calc(var(--blade-idx) * 18ms);
+      will-change: transform, opacity;
+    }
+
+    .aperture-opened .iris-blade-unit {
+      transform: rotate(92deg) scale(1.48);
+      opacity: 0.16;
+    }
+
+    /* 目標鎖定準星四角 */
+    .lock-bracket {
+      transform-origin: 180px 180px;
+      transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.32s ease;
+      will-change: transform, opacity;
+    }
+
+    .engaging-lock .lock-bracket {
+      transform: scale(0.76);
+      stroke: #ffffff;
+    }
+
+    .aperture-opened .lock-bracket {
+      transform: scale(1.18);
+      opacity: 0.35;
+    }
+
+    /* 奇點核心開關過渡 */
+    .singularity-core {
+      transform-origin: 180px 180px;
+      transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.42s ease;
+      will-change: transform, opacity;
+    }
+
+    .aperture-opened .singularity-core {
+      transform: scale(0.15);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* ==========================================
+       跨平台全螢幕專注模式 (支援「只顯示中間」與「顯示按鈕」雙切換)
+       ========================================== */
+    body.fullscreen-focus .responsive-shell {
+      max-width: min(96vw, 780px);
+      min-height: 100dvh;
+      justify-content: center;
+      padding-top: max(3.6rem, calc(env(safe-area-inset-top, 0px) + 3rem));
+      padding-bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 1.25rem));
+      gap: clamp(1.1rem, 3vh, 2.25rem);
+    }
+
+    body.fullscreen-focus #topBar,
+    body.fullscreen-focus #middleControls,
+    body.fullscreen-focus .corner-hud-label {
+      display: none !important;
+    }
+
+    /* 預設全螢幕 (顯示按鈕模式)：放大光圈並保留下方操作按鈕 */
+    body.fullscreen-focus .aperture-fluid-box {
+      width: min(82vw, 58dvh, 450px);
+      height: min(82vw, 58dvh, 450px);
+      transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1), height 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.fullscreen-focus .fluid-time-readout {
+      font-size: clamp(2.1rem, min(9.8vw, 7.6dvh), 3.5rem);
+    }
+
+    body.fullscreen-focus #bottomControls {
+      opacity: 1 !important;
+      transform: translate3d(0, 0, 0) !important;
+      pointer-events: auto !important;
+      max-width: 450px;
+      margin-left: auto;
+      margin-right: auto;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    body.fullscreen-focus #bottomControls button {
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    /* 全螢幕「只顯示中間」純淨模式：隱藏底部控制按鈕並進一步放大中央光圈 */
+    body.fullscreen-focus.fs-center-only #bottomControls {
+      display: none !important;
+    }
+
+    body.fullscreen-focus.fs-center-only .aperture-fluid-box {
+      width: min(88vw, 72dvh, 540px);
+      height: min(88vw, 72dvh, 540px);
+    }
+
+    body.fullscreen-focus.fs-center-only .fluid-time-readout {
+      font-size: clamp(2.35rem, min(11vw, 9.2dvh), 4.2rem);
+    }
+
+    @media (max-height: 560px) and (orientation: landscape) {
+      body.fullscreen-focus .responsive-shell {
+        max-width: min(96vw, 920px);
+        padding-top: max(2.85rem, calc(env(safe-area-inset-top, 0px) + 2.35rem));
+      }
+      body.fullscreen-focus .aperture-fluid-box {
+        width: min(46vw, 66dvh, 320px);
+        height: min(46vw, 66dvh, 320px);
+      }
+      body.fullscreen-focus.fs-center-only .aperture-fluid-box {
+        width: min(56vw, 76dvh, 380px);
+        height: min(56vw, 76dvh, 380px);
+      }
+    }
+
+    /* 全螢幕右上角懸浮雙功能控制膠囊 (只顯示中間切換 + 退出全螢幕) */
+    .fullscreen-float-toolbar {
+      position: fixed;
+      top: max(0.85rem, calc(env(safe-area-inset-top, 0px) + 0.65rem));
+      right: max(0.85rem, calc(env(safe-area-inset-right, 0px) + 0.65rem));
+      z-index: 60;
+      opacity: 0;
+      transform: translate3d(0, -10px, 0);
+      pointer-events: none;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+    }
+
+    body.fullscreen-focus .fullscreen-float-toolbar {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+      pointer-events: auto;
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+      user-select: text;
+    }
+
+    .custom-scrollbar {
+      scrollbar-width: thin;
+      scrollbar-color: #c084fc rgba(18, 12, 36, 0.55);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: rgba(18, 12, 36, 0.55);
+      border-radius: 999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #e9d5ff, #c084fc, #e879f9);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="cyber-bg relative select-none">
+
+  <!-- 全息微掃描線與離屏預渲染加速粒子 Canvas -->
+  <div class="pointer-events-none fixed inset-0 holo-scanlines z-0"></div>
+  <canvas id="particleFieldCanvas" class="pointer-events-none fixed inset-0 w-full h-full z-0 gpu-layer"></canvas>
+
+  <!-- 角落科技裝飾準星 -->
+  <div class="pointer-events-none fixed inset-2 sm:inset-4 border border-purple-300/15 rounded-2xl flex flex-col justify-between p-2.5 sm:p-3 z-0">
+    <div class="flex justify-between items-start opacity-75">
+      <div class="w-4 h-4 border-t-2 border-l-2 border-purple-300 rounded-tl-sm"></div>
+      <div class="corner-hud-label flex items-center gap-2 text-[10px] font-tech tracking-[0.22em] text-purple-200/80 bg-purple-950/45 px-3 py-0.5 rounded-full border border-purple-300/20 backdrop-blur-sm">
+        <span class="w-1.5 h-1.5 rounded-full bg-fuchsia-400 animate-pulse"></span>
+        <span>AETHER.OPTICS</span>
+        <span class="text-purple-400/50">//</span>
+        <span class="text-fuchsia-300/90">CHRONO IRIS</span>
+      </div>
+      <div class="w-4 h-4 border-t-2 border-r-2 border-purple-300 rounded-tr-sm"></div>
+    </div>
+    <div class="flex justify-between items-end opacity-60">
+      <div class="w-4 h-4 border-b-2 border-l-2 border-purple-300 rounded-bl-sm"></div>
+      <div class="corner-hud-label text-[10px] font-tech tracking-[0.2em] text-purple-300/65 hidden sm:block">SPATIAL CHRONO AUDIO // QUANTUM APERTURE</div>
+      <div class="w-4 h-4 border-b-2 border-r-2 border-purple-300 rounded-br-sm"></div>
+    </div>
+  </div>
+
+  <!-- 全螢幕模式右上角懸浮雙控制膠囊：切換「只顯示中間 / 顯示按鈕」 + 「退出全螢幕」 -->
+  <div id="fullscreenFloatToolbar" class="fullscreen-float-toolbar flex items-center gap-2">
+    <!-- 切換只顯示中間 vs 顯示操作按鈕 -->
+    <button id="fsCenterToggleBtn" type="button" title="切換只顯示中間光圈或顯示操作按鈕" aria-label="切換只顯示中間"
+      class="px-3.5 py-2 rounded-full bg-purple-950/80 border border-purple-300/55 text-purple-100 text-xs font-bold tracking-wider shadow-[0_0_18px_rgba(192,132,252,0.45)] hover:border-fuchsia-300 hover:bg-purple-900/85 active:scale-95 backdrop-blur-md flex items-center gap-1.5 transition-all">
+      <svg id="fsCenterIconPure" class="w-4 h-4 text-fuchsia-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M3 12s3.6-7 9-7 9 7 9 7-3.6 7-9 7-9-7-9-7z"></path>
+      </svg>
+      <svg id="fsCenterIconBtns" class="w-4 h-4 text-purple-200 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="14" width="18" height="6" rx="2"></rect>
+        <circle cx="12" cy="7" r="4"></circle>
+      </svg>
+      <span id="fsCenterToggleLabel">只顯示中間</span>
+    </button>
+
+    <!-- 退出全螢幕按鈕 -->
+    <button id="exitFullscreenFloatBtn" type="button" title="退出全螢幕 (ESC / F)" aria-label="退出全螢幕"
+      class="px-3.5 py-2 rounded-full bg-purple-950/80 border border-purple-300/55 text-purple-100 text-xs font-bold tracking-wider shadow-[0_0_18px_rgba(192,132,252,0.45)] hover:border-fuchsia-300 hover:bg-purple-900/85 active:scale-95 backdrop-blur-md flex items-center gap-1.5 transition-all">
+      <svg class="w-4 h-4 text-fuchsia-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="4 14 10 14 10 20"></polyline>
+        <polyline points="20 10 14 10 14 4"></polyline>
+        <line x1="14" y1="10" x2="21" y2="3"></line>
+        <line x1="3" y1="21" x2="10" y2="14"></line>
+      </svg>
+      <span>退出全螢幕</span>
+    </button>
+  </div>
+
+  <!-- 主容器：安全置中，支援全裝置比例上下捲動 -->
+  <main class="relative z-10 responsive-shell">
+    
+    <!-- 頂部控制列 -->
+    <header id="topBar" class="w-full flex items-center justify-between gap-1.5 sm:gap-2 transition-all duration-500 opacity-0 -translate-y-4 pointer-events-none">
+      
+      <!-- 收合光圈按鈕 -->
+      <button id="collapseBtn" type="button" title="收合光圈" aria-label="收合光圈"
+        class="px-2.5 py-2 rounded-xl bg-purple-950/55 border border-purple-300/30 text-purple-200 hover:border-purple-300/80 hover:bg-purple-900/60 active:scale-95 transition-all flex items-center justify-center gap-1.5 shrink-0">
+        <svg class="w-4 h-4 text-fuchsia-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="9" stroke-dasharray="3 2" />
+          <circle cx="12" cy="12" r="3.5" fill="rgba(232,121,249,0.35)" />
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke-linecap="round" />
+        </svg>
+        <span class="text-xs font-bold tracking-wider hidden sm:inline">收合光圈</span>
+      </button>
+
+      <!-- 模式切換膠囊 (倒數計時 / 碼錶) -->
+      <div class="relative flex items-center bg-purple-950/60 border border-purple-300/25 rounded-2xl p-1 flex-1 max-w-[195px]">
+        <div id="modeIndicator" class="absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-xl bg-gradient-to-r from-purple-500/45 to-fuchsia-500/45 border border-purple-300/65 transition-transform duration-300 ease-out gpu-layer"></div>
+        
+        <button id="tabCountdown" type="button" class="relative z-10 flex-1 py-1.5 text-xs sm:text-sm font-bold tracking-wider text-purple-100 transition-colors">
+          倒數計時
+        </button>
+        <button id="tabStopwatch" type="button" class="relative z-10 flex-1 py-1.5 text-xs sm:text-sm font-bold tracking-wider text-purple-300/60 hover:text-purple-200 transition-colors">
+          碼錶
+        </button>
+      </div>
+
+      <!-- 右側功能按鈕群：三段式音效切換 + 全螢幕模式 -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- 音效三段切換圖示按鈕 -->
+        <button id="soundToggleBtn" type="button" title="音效：全開（含每秒）" aria-label="切換音效模式"
+          class="px-2.5 py-2 sm:py-2.5 rounded-xl bg-purple-950/55 border border-purple-300/60 text-purple-100 hover:border-fuchsia-300 active:scale-95 transition-all flex items-center justify-center gap-1.5">
+          <svg id="iconSoundFull" class="w-4 h-4 sm:w-5 sm:h-5 text-fuchsia-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="rgba(232,121,249,0.3)"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="iconSoundUiOnly" class="w-4 h-4 sm:w-5 sm:h-5 text-purple-200 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="rgba(216,180,254,0.2)"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          </svg>
+          <svg id="iconSoundOff" class="w-4 h-4 sm:w-5 sm:h-5 text-purple-400/50 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+          <span id="soundModeShortLabel" class="text-[11px] font-bold tracking-wider hidden md:inline text-purple-100">每秒音</span>
+        </button>
+
+        <!-- 全螢幕切換按鈕 -->
+        <button id="fullscreenToggleBtn" type="button" title="全螢幕專注模式 (快捷鍵 F)" aria-label="全螢幕"
+          class="px-2.5 py-2 sm:py-2.5 rounded-xl bg-purple-950/55 border border-purple-300/50 text-purple-100 hover:border-fuchsia-300 hover:bg-purple-900/60 active:scale-95 transition-all flex items-center justify-center gap-1.5">
+          <svg class="w-4 h-4 sm:w-5 sm:h-5 text-fuchsia-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <polyline points="9 21 3 21 3 15"></polyline>
+            <line x1="21" y1="3" x2="14" y2="10"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+          <span class="text-xs font-bold tracking-wider hidden sm:inline">全螢幕</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 中央核心舞台：5層光學機械動態光圈與計時器顯示 -->
+    <section class="landscape-split-section relative flex flex-col items-center justify-center my-1">
+      
+      <!-- 3D 視差光圈互動容器 -->
+      <div id="apertureStage" class="aperture-fluid-box relative flex items-center justify-center cursor-pointer group">
+        
+        <!-- 3D 傾斜層包裝器 (GPU 合成層加速) -->
+        <div id="parallaxWrapper" class="w-full h-full gpu-layer">
+          
+          <!-- SVG 多層次光學機械光圈 -->
+          <svg id="irisSvg" class="w-full h-full overflow-visible" viewBox="0 0 360 360">
+            <defs>
+              <!-- 霓虹淺紫電漿漸層 -->
+              <linearGradient id="neonPlasmaGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="28%" stop-color="#e9d5ff" />
+                <stop offset="68%" stop-color="#c084fc" />
+                <stop offset="100%" stop-color="#e879f9" />
+              </linearGradient>
+
+              <!-- 進度弧線亮紫漸層 -->
+              <linearGradient id="progressArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f5d0fe" />
+                <stop offset="50%" stop-color="#d8b4fe" />
+                <stop offset="100%" stop-color="#a855f7" />
+              </linearGradient>
+
+              <!-- 碳纖維暗紫金屬葉片漸層 -->
+              <linearGradient id="carbonBladeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#3b0764" stop-opacity="0.96" />
+                <stop offset="55%" stop-color="#190836" stop-opacity="0.98" />
+                <stop offset="100%" stop-color="#090318" stop-opacity="0.99" />
+              </linearGradient>
+
+              <!-- 奇點能量核心徑向漸層 -->
+              <radialGradient id="singularityGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+                <stop offset="30%" stop-color="#f3e8ff" stop-opacity="0.95" />
+                <stop offset="65%" stop-color="#c084fc" stop-opacity="0.6" />
+                <stop offset="100%" stop-color="#581c87" stop-opacity="0" />
+              </radialGradient>
+
+              <!-- 電漿前端光點徑向漸層 -->
+              <radialGradient id="flareTipGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+                <stop offset="38%" stop-color="#f5d0fe" stop-opacity="0.85" />
+                <stop offset="70%" stop-color="#e879f9" stop-opacity="0.35" />
+                <stop offset="100%" stop-color="#e879f9" stop-opacity="0" />
+              </radialGradient>
+
+              <!-- 葉片裁切圓遮罩 -->
+              <clipPath id="irisApertureClip">
+                <circle cx="180" cy="180" r="134" />
+              </clipPath>
+            </defs>
+
+            <!-- 【LAYER 1】最外層：360° 精密陀螺儀刻度與軌道節點 -->
+            <g id="outerTelemetryGroup" class="gpu-layer">
+              <g id="degreeTicksContainer"></g>
+              <circle cx="180" cy="8" r="6" fill="url(#flareTipGrad)" />
+              <circle cx="180" cy="8" r="2.8" fill="#ffffff" />
+              <circle cx="180" cy="352" r="6" fill="url(#flareTipGrad)" />
+              <circle cx="180" cy="352" r="2.8" fill="#e879f9" />
+              <circle cx="8" cy="180" r="2.4" fill="#d8b4fe" />
+              <circle cx="352" cy="180" r="2.4" fill="#d8b4fe" />
+            </g>
+
+            <!-- 四角目標鎖定準星括號 -->
+            <g class="lock-bracket" stroke="#e879f9" stroke-width="2.2" fill="none" stroke-linecap="round">
+              <path d="M 38 68 L 38 38 L 68 38" />
+              <path d="M 292 38 L 322 38 L 322 68" />
+              <path d="M 38 292 L 38 322 L 68 322" />
+              <path d="M 292 322 L 322 322 L 322 292" />
+              <line x1="180" y1="16" x2="180" y2="28" stroke="#d8b4fe" stroke-width="1.5" />
+              <line x1="180" y1="332" x2="180" y2="344" stroke="#d8b4fe" stroke-width="1.5" />
+              <line x1="16" y1="180" x2="28" y2="180" stroke="#d8b4fe" stroke-width="1.5" />
+              <line x1="332" y1="180" x2="344" y2="180" stroke="#d8b4fe" stroke-width="1.5" />
+            </g>
+
+            <!-- 【LAYER 2】雙層反向旋轉電漿能量弧環 -->
+            <g id="plasmaOuterRing" class="gpu-layer">
+              <circle cx="180" cy="180" r="154" fill="none" stroke="rgba(232, 121, 249, 0.28)" stroke-width="6.5"
+                stroke-dasharray="78 32 14 32 45 32" stroke-linecap="round" />
+              <circle cx="180" cy="180" r="154" fill="none" stroke="url(#neonPlasmaGrad)" stroke-width="2.2"
+                stroke-dasharray="78 32 14 32 45 32" stroke-linecap="round" opacity="0.9" />
+            </g>
+            <g id="plasmaInnerRing" class="gpu-layer">
+              <circle cx="180" cy="180" r="146" fill="none" stroke="#c084fc" stroke-width="1.4"
+                stroke-dasharray="18 12 4 12" opacity="0.7" />
+            </g>
+
+            <!-- 【LAYER 3】主計時進度光環底軌道與動態發光弧 -->
+            <circle cx="180" cy="180" r="136" fill="rgba(10, 4, 24, 0.84)" stroke="rgba(216, 180, 254, 0.2)" stroke-width="7" />
+
+            <!-- 完成提醒外光暈環 -->
+            <circle id="alarmAuraCircle" cx="180" cy="180" r="136" fill="none" stroke="rgba(232, 121, 249, 0.55)" stroke-width="14" opacity="0" />
+
+            <!-- 主進度發光弧 -->
+            <circle id="progressRing" cx="180" cy="180" r="136" fill="none" stroke="url(#progressArcGrad)" stroke-width="7"
+              stroke-linecap="round"
+              stroke-dasharray="854.51"
+              stroke-dashoffset="0"
+              transform="rotate(-90 180 180)" />
+
+            <!-- 進度弧前端高能電漿光點 -->
+            <g id="progressFlareGroup" transform="rotate(0 180 180)" opacity="0">
+              <circle cx="180" cy="44" r="13" fill="url(#flareTipGrad)" />
+              <circle cx="180" cy="44" r="4.5" fill="#ffffff" />
+            </g>
+
+            <!-- 【LAYER 4】12片碳纖維霓虹機械光圈葉片組 -->
+            <g clip-path="url(#irisApertureClip)">
+              <g id="irisDynamicFocusGroup" class="gpu-layer">
+                <g id="iris12BladesContainer"></g>
+              </g>
+              <circle cx="180" cy="180" r="132" fill="none" stroke="rgba(232, 121, 249, 0.45)" stroke-width="1.5" />
+            </g>
+
+            <!-- 【LAYER 5】中央奇點能量核心 -->
+            <g id="singularityCore" class="singularity-core">
+              <circle cx="180" cy="180" r="58" fill="url(#singularityGrad)" class="core-breathe" />
+              <circle cx="180" cy="180" r="46" fill="rgba(14, 6, 32, 0.9)" stroke="url(#neonPlasmaGrad)" stroke-width="2" />
+              <g id="coreRingCw" class="gpu-layer">
+                <circle cx="180" cy="180" r="37" fill="none" stroke="rgba(232, 121, 249, 0.75)" stroke-width="1.2" stroke-dasharray="5 5" />
+              </g>
+              <g id="coreRingCcw" class="gpu-layer">
+                <circle cx="180" cy="180" r="27" fill="none" stroke="rgba(216, 180, 254, 0.55)" stroke-width="1" stroke-dasharray="2 6" />
+              </g>
+              <circle cx="180" cy="180" r="14" fill="rgba(216, 180, 254, 0.4)" stroke="#ffffff" stroke-width="2" />
+              <circle cx="180" cy="180" r="4.5" fill="#ffffff" />
+            </g>
+          </svg>
+        </div>
+
+        <!-- 初始未展開時的科技啟動提示 -->
+        <div id="launchPrompt" class="absolute -bottom-11 sm:-bottom-12 flex flex-col items-center pointer-events-none transition-all duration-500">
+          <span class="text-xs sm:text-sm font-bold tracking-[0.26em] text-purple-100 neon-text-glow animate-pulse">
+            點擊展開光圈
+          </span>
+          <span class="text-[10px] font-tech tracking-[0.22em] text-fuchsia-300/80 mt-1">
+            TOUCH TO ENGAGE // IRIS CORE
+          </span>
+        </div>
+
+        <!-- 展開後的中央計時數字面板 -->
+        <div id="timerDisplayPanel" class="absolute inset-0 flex flex-col items-center justify-center opacity-0 scale-90 pointer-events-none transition-all duration-500 delay-150">
+          <span id="statusBadge" class="text-[10px] sm:text-xs font-bold tracking-[0.25em] text-purple-300/85 uppercase mb-1">
+            待命就緒
+          </span>
+
+          <!-- 主時間顯示 (固定 00:00:00 時:分:秒格式) -->
+          <div id="mainTimeText" class="font-tech fluid-time-readout font-bold tracking-wider neon-text-glow leading-none">
+            00:00:00
+          </div>
+
+          <!-- 副時間 / 百分之一秒顯示 -->
+          <div id="subTimeText" class="font-mono-tech text-xs sm:text-sm text-fuchsia-300/90 mt-1.5 tracking-widest">
+            .00
+          </div>
+        </div>
+      </div>
+
+      <!-- 展開後的設定區塊 / 碼錶分圈紀錄區 -->
+      <div id="middleControls" class="landscape-side-panel w-full mt-3 transition-all duration-500 opacity-0 translate-y-4 pointer-events-none">
+        
+        <!-- 【倒數模式專屬】：時 / 分 / 秒 設定面板 -->
+        <div id="countdownSetupPanel" class="flex flex-col items-center gap-2.5">
+          <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5 bg-purple-950/55 border border-purple-300/25 rounded-2xl px-2.5 sm:px-3.5 py-2 neon-box-glow">
+            
+            <!-- 小時 (00-99) -->
+            <div class="flex flex-col items-center">
+              <div class="flex items-center gap-1">
+                <button id="minusHourBtn" type="button" aria-label="減少1小時"
+                  class="w-7 h-7 rounded-lg bg-purple-900/55 border border-purple-300/30 text-purple-100 font-bold text-sm hover:bg-purple-800/70 active:scale-90 transition-all flex items-center justify-center">
+                  −
+                </button>
+                <input id="hoursInput" type="number" min="0" max="99" value="0" aria-label="設定小時數"
+                  class="w-10 sm:w-11 text-center bg-transparent font-tech text-lg sm:text-xl font-bold text-purple-100 border-b border-purple-300/40 focus:border-fuchsia-400 focus:outline-none" />
+                <button id="plusHourBtn" type="button" aria-label="增加1小時"
+                  class="w-7 h-7 rounded-lg bg-purple-900/55 border border-purple-300/30 text-purple-100 font-bold text-sm hover:bg-purple-800/70 active:scale-90 transition-all flex items-center justify-center">
+                  +
+                </button>
+              </div>
+              <span class="text-[10px] font-medium text-purple-300/80 mt-1">時 (HH)</span>
+            </div>
+
+            <span class="font-tech text-purple-300/60 font-bold pb-3.5">:</span>
+
+            <!-- 分鐘 (00-59) -->
+            <div class="flex flex-col items-center">
+              <div class="flex items-center gap-1">
+                <button id="minusMinBtn" type="button" aria-label="減少1分鐘"
+                  class="w-7 h-7 rounded-lg bg-purple-900/55 border border-purple-300/30 text-purple-100 font-bold text-sm hover:bg-purple-800/70 active:scale-90 transition-all flex items-center justify-center">
+                  −
+                </button>
+                <input id="minutesInput" type="number" min="0" max="59" value="0" aria-label="設定分鐘數"
+                  class="w-10 sm:w-11 text-center bg-transparent font-tech text-lg sm:text-xl font-bold text-purple-100 border-b border-purple-300/40 focus:border-fuchsia-400 focus:outline-none" />
+                <button id="plusMinBtn" type="button" aria-label="增加1分鐘"
+                  class="w-7 h-7 rounded-lg bg-purple-900/55 border border-purple-300/30 text-purple-100 font-bold text-sm hover:bg-purple-800/70 active:scale-90 transition-all flex items-center justify-center">
+                  +
+                </button>
+              </div>
+              <span class="text-[10px] font-medium text-purple-300/80 mt-1">分 (MM)</span>
+            </div>
+
+            <span class="font-tech text-purple-300/60 font-bold pb-3.5">:</span>
+
+            <!-- 秒數 (00-59) -->
+            <div class="flex flex-col items-center">
+              <div class="flex items-center gap-1">
+                <button id="minusSecBtn" type="button" aria-label="減少1秒"
+                  class="w-7 h-7 rounded-lg bg-purple-900/55 border border-purple-300/30 text-purple-100 font-bold text-sm hover:bg-purple-800/70 active:scale-90 transition-all flex items-center justify-center">
+                  −
+                </button>
+                <input id="secondsInput" type="number" min="0" max="59" value="0" aria-label="設定秒數"
+                  class="w-10 sm:w-11 text-center bg-transparent font-tech text-lg sm:text-xl font-bold text-purple-100 border-b border-purple-300/40 focus:border-fuchsia-400 focus:outline-none" />
+                <button id="plusSecBtn" type="button" aria-label="增加1秒"
+                  class="w-7 h-7 rounded-lg bg-purple-900/55 border border-purple-300/30 text-purple-100 font-bold text-sm hover:bg-purple-800/70 active:scale-90 transition-all flex items-center justify-center">
+                  +
+                </button>
+              </div>
+              <span class="text-[10px] font-medium text-purple-300/80 mt-1">秒 (SS)</span>
+            </div>
+
+          </div>
+
+          <!-- 快速預設時間按鈕 (5m, 15m, 30m, 1h, 2h) -->
+          <div class="flex flex-wrap items-center justify-center gap-1.5">
+            <button type="button" data-secs="300" class="preset-time-btn px-3 py-1.5 rounded-xl text-xs font-mono-tech font-semibold bg-purple-950/55 border border-purple-300/25 text-purple-200 hover:border-purple-300/75 hover:bg-purple-900/55 active:scale-95 transition-all">5m</button>
+            <button type="button" data-secs="900" class="preset-time-btn px-3 py-1.5 rounded-xl text-xs font-mono-tech font-semibold bg-purple-950/55 border border-purple-300/25 text-purple-200 hover:border-purple-300/75 hover:bg-purple-900/55 active:scale-95 transition-all">15m</button>
+            <button type="button" data-secs="1800" class="preset-time-btn px-3 py-1.5 rounded-xl text-xs font-mono-tech font-semibold bg-purple-950/55 border border-purple-300/25 text-purple-200 hover:border-purple-300/75 hover:bg-purple-900/55 active:scale-95 transition-all">30m</button>
+            <button type="button" data-secs="3600" class="preset-time-btn px-3 py-1.5 rounded-xl text-xs font-mono-tech font-semibold bg-purple-950/55 border border-purple-300/25 text-purple-200 hover:border-purple-300/75 hover:bg-purple-900/55 active:scale-95 transition-all">1h</button>
+            <button type="button" data-secs="7200" class="preset-time-btn px-3 py-1.5 rounded-xl text-xs font-mono-tech font-semibold bg-purple-950/55 border border-purple-300/25 text-purple-200 hover:border-purple-300/75 hover:bg-purple-900/55 active:scale-95 transition-all">2h</button>
+          </div>
+        </div>
+
+        <!-- 【碼錶模式專屬】：分圈紀錄列表 -->
+        <div id="stopwatchLapsPanel" class="hidden w-full max-w-sm mx-auto">
+          <div class="bg-purple-950/50 border border-purple-300/25 rounded-2xl p-2.5">
+            <div class="flex justify-between items-center text-[11px] text-purple-300/75 px-2 pb-1.5 border-b border-purple-300/15 font-medium">
+              <span>分圈序號</span>
+              <span>單圈耗時</span>
+              <span>累計時間</span>
+            </div>
+            <ul id="lapsList" class="max-h-[96px] sm:max-h-[115px] overflow-y-auto custom-scrollbar divide-y divide-purple-300/10 text-xs font-mono-tech">
+              <li class="py-3 text-center text-purple-300/45 font-sans">尚無分圈紀錄，計時中可點擊「分圈」</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部主要控制按鈕區 -->
+    <footer id="bottomControls" class="w-full flex items-center justify-center gap-3 pt-2 transition-all duration-500 opacity-0 translate-y-4 pointer-events-none">
+      <button id="resetBtn" type="button"
+        class="flex-1 max-w-[115px] py-3.5 px-4 rounded-2xl bg-purple-950/60 border border-purple-300/30 text-purple-200 font-bold text-sm tracking-wider hover:bg-purple-900/55 hover:border-purple-300/65 active:scale-95 transition-all flex items-center justify-center gap-1.5">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+        <span>重設</span>
+      </button>
+
+      <button id="startPauseBtn" type="button"
+        class="flex-[1.6] max-w-[190px] py-3.5 px-6 rounded-2xl neon-btn-primary text-white font-bold text-base tracking-widest flex items-center justify-center gap-2">
+        <svg id="playIcon" class="w-5 h-5 fill-current" viewBox="0 0 24 24">
+          <polygon points="6 4 20 12 6 20 6 4"></polygon>
+        </svg>
+        <svg id="pauseIcon" class="w-5 h-5 fill-current hidden" viewBox="0 0 24 24">
+          <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+          <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+        </svg>
+        <span id="startPauseText">開始</span>
+      </button>
+
+      <button id="lapBtn" type="button" disabled
+        class="hidden flex-1 max-w-[115px] py-3.5 px-4 rounded-2xl bg-purple-950/60 border border-purple-300/30 text-purple-200 font-bold text-sm tracking-wider hover:bg-purple-900/55 hover:border-purple-300/65 disabled:opacity-35 disabled:pointer-events-none active:scale-95 transition-all flex items-center justify-center gap-1.5">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+          <line x1="4" y1="22" x2="4" y2="15" />
+        </svg>
+        <span>分圈</span>
+      </button>
+    </footer>
+  </main>
+
+  <!-- 狀態提示浮動訊息框 -->
+  <div id="toastBanner" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-2xl bg-purple-950/90 border border-fuchsia-400/70 text-purple-100 text-sm font-bold tracking-wider shadow-[0_0_25px_rgba(232,121,249,0.65)] backdrop-blur-md opacity-0 -translate-y-4 pointer-events-none transition-all duration-300 flex items-center gap-2">
+    <span class="w-2.5 h-2.5 rounded-full bg-fuchsia-400 animate-ping"></span>
+    <span id="toastMessage">倒數計時完成！</span>
+  </div>
+
+  <script>
+    // 僅在真實 http/https 網域環境下綁定指向 app-icon.png 的 manifest，避免在 about:srcdoc 預覽框架內拋出 Invalid URL
+    (function attachHomeScreenManifest() {
+      try {
+        if (!window.location || !String(window.location.protocol).startsWith('http')) return;
+        if (typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) return;
+        const iconUrl = new URL('app-icon.png', window.location.href).href;
+        const manifestObj = {
+          name: 'AETHER // CHRONO IRIS',
+          short_name: 'CHRONO IRIS',
+          start_url: window.location.href,
+          display: 'standalone',
+          background_color: '#06030f',
+          theme_color: '#06030f',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+            { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = URL.createObjectURL(blob);
+        document.head.appendChild(link);
+      } catch (e) {}
+    })();
+
+    // 安全儲存區封裝：在沙盒預覽框架或無痕模式無法存取 localStorage 時自動降級至記憶體暫存，絕不中斷初始化
+    const safeStorage = (function () {
+      const memoryStore = {};
+      return {
+        getItem(key) {
+          try {
+            return window.localStorage.getItem(key);
+          } catch (e) {
+            return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null;
+          }
+        },
+        setItem(key, value) {
+          try {
+            window.localStorage.setItem(key, value);
+          } catch (e) {
+            memoryStore[key] = String(value);
+          }
+        }
+      };
+    })();
+
+    function initAetherIrisTimer() {
+      // ==========================================
+      // 1. 動態生成 360° 精密陀螺儀刻度 & 12片機械光圈葉片
+      // ==========================================
+      const degreeTicksContainer = document.getElementById('degreeTicksContainer');
+      const iris12BladesContainer = document.getElementById('iris12BladesContainer');
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+
+      const tickFrag = document.createDocumentFragment();
+      for (let i = 0; i < 72; i++) {
+        const angle = i * 5;
+        const isMajor = i % 6 === 0;
+        const line = document.createElementNS(SVG_NS, 'line');
+        line.setAttribute('x1', '180');
+        line.setAttribute('y1', isMajor ? '11' : '15');
+        line.setAttribute('x2', '180');
+        line.setAttribute('y2', '22');
+        line.setAttribute('stroke', isMajor ? '#e9d5ff' : 'rgba(216, 180, 254, 0.35)');
+        line.setAttribute('stroke-width', isMajor ? '1.8' : '1');
+        line.setAttribute('transform', `rotate(${angle} 180 180)`);
+        tickFrag.appendChild(line);
+      }
+      degreeTicksContainer.appendChild(tickFrag);
+
+      const bladeFrag = document.createDocumentFragment();
+      const BLADE_COUNT = 12;
+      for (let i = 0; i < BLADE_COUNT; i++) {
+        const baseAngle = (360 / BLADE_COUNT) * i;
+        const unitGroup = document.createElementNS(SVG_NS, 'g');
+        unitGroup.setAttribute('class', 'iris-blade-unit');
+        unitGroup.style.setProperty('--blade-idx', i);
+
+        const rotGroup = document.createElementNS(SVG_NS, 'g');
+        rotGroup.setAttribute('transform', `rotate(${baseAngle} 180 180)`);
+
+        const bladePath = document.createElementNS(SVG_NS, 'path');
+        bladePath.setAttribute('d', 'M 180 42 L 298 112 L 236 184 L 166 154 Z');
+        bladePath.setAttribute('fill', 'url(#carbonBladeGrad)');
+        bladePath.setAttribute('stroke', '#c084fc');
+        bladePath.setAttribute('stroke-width', '1.3');
+
+        const bevelEdge = document.createElementNS(SVG_NS, 'line');
+        bevelEdge.setAttribute('x1', '236');
+        bevelEdge.setAttribute('y1', '184');
+        bevelEdge.setAttribute('x2', '166');
+        bevelEdge.setAttribute('y2', '154');
+        bevelEdge.setAttribute('stroke', '#f3e8ff');
+        bevelEdge.setAttribute('stroke-width', '2');
+        bevelEdge.setAttribute('stroke-linecap', 'round');
+
+        const circuitLine = document.createElementNS(SVG_NS, 'path');
+        circuitLine.setAttribute('d', 'M 205 78 L 246 115 L 222 148');
+        circuitLine.setAttribute('fill', 'none');
+        circuitLine.setAttribute('stroke', 'rgba(232, 121, 249, 0.42)');
+        circuitLine.setAttribute('stroke-width', '1');
+
+        const rivet = document.createElementNS(SVG_NS, 'circle');
+        rivet.setAttribute('cx', '196');
+        rivet.setAttribute('cy', '62');
+        rivet.setAttribute('r', '2.2');
+        rivet.setAttribute('fill', '#e879f9');
+
+        rotGroup.appendChild(bladePath);
+        rotGroup.appendChild(bevelEdge);
+        rotGroup.appendChild(circuitLine);
+        rotGroup.appendChild(rivet);
+        unitGroup.appendChild(rotGroup);
+        bladeFrag.appendChild(unitGroup);
+      }
+      iris12BladesContainer.appendChild(bladeFrag);
+
+      // ==========================================
+      // 2. 空間立體聲殘響未來科技 Web Audio API 音效合成器
+      // ==========================================
+      class SpatialCyberAudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.masterGain = null;
+          this.dryBus = null;
+          this.wetBus = null;
+          this.reverbNode = null;
+          this.soundMode = 'full';
+        }
+
+        createSpatialReverb(ctx, duration = 1.35, decay = 2.9) {
+          const sampleRate = ctx.sampleRate;
+          const length = Math.floor(sampleRate * duration);
+          const impulse = ctx.createBuffer(2, length, sampleRate);
+
+          for (let channel = 0; channel < 2; channel++) {
+            const channelData = impulse.getChannelData(channel);
+            for (let i = 0; i < length; i++) {
+              const t = i / length;
+              const env = Math.pow(1 - t, decay);
+              channelData[i] = (Math.random() * 2 - 1) * env * (channel === 0 ? 0.95 : 1.0);
+            }
+          }
+
+          const convolver = ctx.createConvolver();
+          convolver.buffer = impulse;
+          return convolver;
+        }
+
+        unlock() {
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) return;
+
+              this.ctx = new AudioCtx();
+
+              const compressor = this.ctx.createDynamicsCompressor();
+              compressor.threshold.setValueAtTime(-16, this.ctx.currentTime);
+              compressor.knee.setValueAtTime(18, this.ctx.currentTime);
+              compressor.ratio.setValueAtTime(6, this.ctx.currentTime);
+              compressor.attack.setValueAtTime(0.004, this.ctx.currentTime);
+              compressor.release.setValueAtTime(0.18, this.ctx.currentTime);
+
+              this.masterGain = this.ctx.createGain();
+              this.masterGain.gain.setValueAtTime(0.88, this.ctx.currentTime);
+
+              this.dryBus = this.ctx.createGain();
+              this.dryBus.gain.setValueAtTime(0.85, this.ctx.currentTime);
+
+              this.wetBus = this.ctx.createGain();
+              this.wetBus.gain.setValueAtTime(0.32, this.ctx.currentTime);
+
+              this.reverbNode = this.createSpatialReverb(this.ctx, 1.35, 3.0);
+
+              this.dryBus.connect(compressor);
+              this.wetBus.connect(this.reverbNode);
+              this.reverbNode.connect(compressor);
+              compressor.connect(this.masterGain);
+              this.masterGain.connect(this.ctx.destination);
+            }
+
+            if (this.ctx && this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+          } catch (e) {}
+        }
+
+        cycleMode() {
+          if (this.soundMode === 'full') {
+            this.soundMode = 'ui_only';
+          } else if (this.soundMode === 'ui_only') {
+            this.soundMode = 'muted';
+          } else {
+            this.soundMode = 'full';
+          }
+
+          if (this.soundMode !== 'muted') {
+            this.unlock();
+            this.playUiClick(this.soundMode === 'full' ? 880 : 660, 0.08);
+          }
+          return this.soundMode;
+        }
+
+        emitVoice({
+          type = 'sine',
+          freqStart = 440,
+          freqEnd = null,
+          startTime = null,
+          attack = 0.005,
+          duration = 0.12,
+          gainPeak = 0.15,
+          wetSend = 0.35,
+          filterFreq = null,
+          filterQ = 1.0
+        }) {
+          if (!this.ctx || !this.dryBus) return;
+          try {
+            const now = startTime !== null ? startTime : this.ctx.currentTime;
+
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            const wetGain = this.ctx.createGain();
+
+            osc.type = type;
+            osc.frequency.setValueAtTime(freqStart, now);
+            if (freqEnd !== null && freqEnd !== freqStart) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+            }
+
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(gainPeak, now + attack);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+            wetGain.gain.setValueAtTime(wetSend, now);
+
+            if (filterFreq) {
+              const filter = this.ctx.createBiquadFilter();
+              filter.type = 'bandpass';
+              filter.frequency.setValueAtTime(filterFreq, now);
+              filter.Q.setValueAtTime(filterQ, now);
+              osc.connect(filter);
+              filter.connect(gain);
+            } else {
+              osc.connect(gain);
+            }
+
+            gain.connect(this.dryBus);
+            gain.connect(wetGain);
+            wetGain.connect(this.wetBus);
+
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch (e) {}
+        }
+
+        playUiClick(freq = 720, duration = 0.075) {
+          if (this.soundMode === 'muted') return;
+          this.unlock();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          this.emitVoice({
+            type: 'sine',
+            freqStart: freq,
+            freqEnd: freq * 1.25,
+            startTime: now,
+            attack: 0.003,
+            duration,
+            gainPeak: 0.12,
+            wetSend: 0.3
+          });
+          this.emitVoice({
+            type: 'triangle',
+            freqStart: freq * 2,
+            freqEnd: freq * 2.1,
+            startTime: now,
+            attack: 0.002,
+            duration: duration * 0.65,
+            gainPeak: 0.045,
+            wetSend: 0.45
+          });
+        }
+
+        playIrisOpen() {
+          if (this.soundMode === 'muted') return;
+          this.unlock();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          this.emitVoice({
+            type: 'sine',
+            freqStart: 125,
+            freqEnd: 36,
+            startTime: now,
+            attack: 0.01,
+            duration: 0.55,
+            gainPeak: 0.36,
+            wetSend: 0.2
+          });
+          this.emitVoice({
+            type: 'sawtooth',
+            freqStart: 180,
+            freqEnd: 920,
+            startTime: now + 0.03,
+            attack: 0.08,
+            duration: 0.52,
+            gainPeak: 0.16,
+            wetSend: 0.55,
+            filterFreq: 1450,
+            filterQ: 2.6
+          });
+          const harpNotes = [587.33, 739.99, 880.0, 1318.51];
+          harpNotes.forEach((freq, idx) => {
+            const t = now + 0.12 + idx * 0.055;
+            this.emitVoice({
+              type: 'sine',
+              freqStart: freq,
+              freqEnd: freq * 1.005,
+              startTime: t,
+              attack: 0.012,
+              duration: 0.78,
+              gainPeak: 0.11,
+              wetSend: 0.75
+            });
+          });
+        }
+
+        playIrisClose() {
+          if (this.soundMode === 'muted') return;
+          this.unlock();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          this.emitVoice({
+            type: 'triangle',
+            freqStart: 680,
+            freqEnd: 95,
+            startTime: now,
+            attack: 0.01,
+            duration: 0.44,
+            gainPeak: 0.22,
+            wetSend: 0.45
+          });
+          this.emitVoice({
+            type: 'sine',
+            freqStart: 320,
+            freqEnd: 160,
+            startTime: now + 0.32,
+            attack: 0.002,
+            duration: 0.07,
+            gainPeak: 0.16,
+            wetSend: 0.25
+          });
+        }
+
+        playCountdownSecondPulse(secLeft) {
+          if (this.soundMode !== 'full') return;
+          this.unlock();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const isEven = secLeft % 2 === 0;
+
+          if (secLeft <= 3 && secLeft >= 1) {
+            const baseFreq = secLeft === 1 ? 1174.66 : (secLeft === 2 ? 1046.5 : 987.77);
+            this.emitVoice({
+              type: 'sine',
+              freqStart: baseFreq,
+              freqEnd: baseFreq * 1.02,
+              startTime: now,
+              attack: 0.004,
+              duration: 0.15,
+              gainPeak: 0.18,
+              wetSend: 0.5
+            });
+            this.emitVoice({
+              type: 'triangle',
+              freqStart: baseFreq * 1.5,
+              startTime: now + 0.055,
+              attack: 0.003,
+              duration: 0.12,
+              gainPeak: 0.09,
+              wetSend: 0.6
+            });
+          } else if (secLeft <= 10 && secLeft >= 4) {
+            this.emitVoice({
+              type: 'sine',
+              freqStart: 880,
+              freqEnd: 860,
+              startTime: now,
+              attack: 0.003,
+              duration: 0.11,
+              gainPeak: 0.13,
+              wetSend: 0.45
+            });
+          } else {
+            const freq = isEven ? 523.25 : 440.0;
+            this.emitVoice({
+              type: 'sine',
+              freqStart: freq,
+              freqEnd: freq * 0.985,
+              startTime: now,
+              attack: 0.003,
+              duration: 0.068,
+              gainPeak: 0.085,
+              wetSend: 0.32
+            });
+            this.emitVoice({
+              type: 'sine',
+              freqStart: freq * 2,
+              startTime: now,
+              attack: 0.002,
+              duration: 0.04,
+              gainPeak: 0.025,
+              wetSend: 0.45
+            });
+          }
+        }
+
+        playStopwatchSecondPulse(elapsedSec) {
+          if (this.soundMode !== 'full') return;
+          this.unlock();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const isEven = elapsedSec % 2 === 0;
+
+          if (elapsedSec > 0 && elapsedSec % 60 === 0) {
+            this.emitVoice({
+              type: 'sine',
+              freqStart: 880,
+              startTime: now,
+              attack: 0.005,
+              duration: 0.18,
+              gainPeak: 0.14,
+              wetSend: 0.6
+            });
+            this.emitVoice({
+              type: 'sine',
+              freqStart: 1318.51,
+              startTime: now + 0.075,
+              attack: 0.005,
+              duration: 0.28,
+              gainPeak: 0.12,
+              wetSend: 0.7
+            });
+          } else if (elapsedSec > 0 && elapsedSec % 10 === 0) {
+            this.emitVoice({
+              type: 'sine',
+              freqStart: 659.25,
+              startTime: now,
+              attack: 0.003,
+              duration: 0.09,
+              gainPeak: 0.105,
+              wetSend: 0.45
+            });
+            this.emitVoice({
+              type: 'triangle',
+              freqStart: 987.77,
+              startTime: now,
+              attack: 0.003,
+              duration: 0.08,
+              gainPeak: 0.055,
+              wetSend: 0.5
+            });
+          } else {
+            const freq = isEven ? 659.25 : 587.33;
+            this.emitVoice({
+              type: 'sine',
+              freqStart: freq,
+              freqEnd: freq * 0.97,
+              startTime: now,
+              attack: 0.002,
+              duration: 0.058,
+              gainPeak: 0.08,
+              wetSend: 0.28
+            });
+          }
+        }
+
+        playLapCapture() {
+          if (this.soundMode === 'muted') return;
+          this.unlock();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          [783.99, 1046.5, 1318.51].forEach((freq, idx) => {
+            this.emitVoice({
+              type: 'sine',
+              freqStart: freq,
+              startTime: now + idx * 0.032,
+              attack: 0.003,
+              duration: 0.11,
+              gainPeak: 0.11,
+              wetSend: 0.48
+            });
+          });
+        }
+
+        playAlarmComplete() {
+          if (this.soundMode === 'muted') return;
+          this.unlock();
+          if (!this.ctx) return;
+
+          const notes = [587.33, 739.99, 880.0, 1108.73, 1318.51];
+          const now = this.ctx.currentTime;
+          notes.forEach((freq, idx) => {
+            const startTime = now + idx * 0.085;
+            this.emitVoice({
+              type: idx % 2 === 0 ? 'sine' : 'triangle',
+              freqStart: freq,
+              freqEnd: freq * 1.003,
+              startTime,
+              attack: 0.025,
+              duration: 0.95,
+              gainPeak: 0.13,
+              wetSend: 0.8
+            });
+          });
+        }
+      }
+
+      const audio = new SpatialCyberAudioEngine();
+
+      // ==========================================
+      // 3. DOM 元素參照與真實時間戳狀態變數
+      // ==========================================
+      const STORAGE_KEY = 'AETHER_CHRONO_IRIS_STATE_V1';
+      const DEFAULT_DOC_TITLE = 'AETHER // 未來科技光圈計時器';
+
+      const canvas = document.getElementById('particleFieldCanvas');
+      const ctx = canvas.getContext('2d', { alpha: true });
+
+      const apertureStage = document.getElementById('apertureStage');
+      const parallaxWrapper = document.getElementById('parallaxWrapper');
+      const irisSvg = document.getElementById('irisSvg');
+      const outerTelemetryGroup = document.getElementById('outerTelemetryGroup');
+      const plasmaOuterRing = document.getElementById('plasmaOuterRing');
+      const plasmaInnerRing = document.getElementById('plasmaInnerRing');
+      const coreRingCw = document.getElementById('coreRingCw');
+      const coreRingCcw = document.getElementById('coreRingCcw');
+      const irisDynamicFocusGroup = document.getElementById('irisDynamicFocusGroup');
+
+      const launchPrompt = document.getElementById('launchPrompt');
+      const timerDisplayPanel = document.getElementById('timerDisplayPanel');
+      const topBar = document.getElementById('topBar');
+      const middleControls = document.getElementById('middleControls');
+      const bottomControls = document.getElementById('bottomControls');
+
+      const collapseBtn = document.getElementById('collapseBtn');
+      const soundToggleBtn = document.getElementById('soundToggleBtn');
+      const iconSoundFull = document.getElementById('iconSoundFull');
+      const iconSoundUiOnly = document.getElementById('iconSoundUiOnly');
+      const iconSoundOff = document.getElementById('iconSoundOff');
+      const soundModeShortLabel = document.getElementById('soundModeShortLabel');
+
+      const fullscreenToggleBtn = document.getElementById('fullscreenToggleBtn');
+      const exitFullscreenFloatBtn = document.getElementById('exitFullscreenFloatBtn');
+      const fsCenterToggleBtn = document.getElementById('fsCenterToggleBtn');
+      const fsCenterToggleLabel = document.getElementById('fsCenterToggleLabel');
+      const fsCenterIconPure = document.getElementById('fsCenterIconPure');
+      const fsCenterIconBtns = document.getElementById('fsCenterIconBtns');
+
+      const tabCountdown = document.getElementById('tabCountdown');
+      const tabStopwatch = document.getElementById('tabStopwatch');
+      const modeIndicator = document.getElementById('modeIndicator');
+
+      const progressRing = document.getElementById('progressRing');
+      const progressFlareGroup = document.getElementById('progressFlareGroup');
+      const statusBadge = document.getElementById('statusBadge');
+      const mainTimeText = document.getElementById('mainTimeText');
+      const subTimeText = document.getElementById('subTimeText');
+
+      const countdownSetupPanel = document.getElementById('countdownSetupPanel');
+      const stopwatchLapsPanel = document.getElementById('stopwatchLapsPanel');
+      const hoursInput = document.getElementById('hoursInput');
+      const minutesInput = document.getElementById('minutesInput');
+      const secondsInput = document.getElementById('secondsInput');
+      const minusHourBtn = document.getElementById('minusHourBtn');
+      const plusHourBtn = document.getElementById('plusHourBtn');
+      const minusMinBtn = document.getElementById('minusMinBtn');
+      const plusMinBtn = document.getElementById('plusMinBtn');
+      const minusSecBtn = document.getElementById('minusSecBtn');
+      const plusSecBtn = document.getElementById('plusSecBtn');
+      const presetTimeBtns = document.querySelectorAll('.preset-time-btn');
+
+      const startPauseBtn = document.getElementById('startPauseBtn');
+      const startPauseText = document.getElementById('startPauseText');
+      const playIcon = document.getElementById('playIcon');
+      const pauseIcon = document.getElementById('pauseIcon');
+      const resetBtn = document.getElementById('resetBtn');
+      const lapBtn = document.getElementById('lapBtn');
+      const lapsList = document.getElementById('lapsList');
+
+      const toastBanner = document.getElementById('toastBanner');
+      const toastMessage = document.getElementById('toastMessage');
+
+      const CIRCUMFERENCE = 2 * Math.PI * 136;
+      progressRing.style.strokeDasharray = `${CIRCUMFERENCE}`;
+
+      let isApertureOpen = false;
+      let mode = 'countdown';
+      let isRunning = false;
+
+      let targetHours = 0;
+      let targetMinutes = 0;
+      let targetSeconds = 0;
+      let countdownTotalMs = 0;
+      let countdownRemainingMs = 0;
+      let endTimestamp = null; // 倒數計時的真實系統結束時間戳 (Date.now())
+      let lastCountdownWholeSec = null;
+
+      let stopwatchElapsedMs = 0;
+      let startTimestamp = null; // 碼錶計時的真實系統起始時間戳 (Date.now())
+      let lastStopwatchWholeSec = null;
+      let laps = [];
+      let toastTimeout = null;
+
+      // DOM 記憶化快取
+      let cachedMainStr = '';
+      let cachedSubStr = '';
+      let cachedDashOffset = '';
+      let cachedFlareDeg = -1;
+      let cachedFlareVisible = false;
+      let cachedDocTitle = '';
+
+      // 安全系統通知輔助（完整防禦 iOS Safari 無 Notification 物件）
+      function requestSystemNotificationPermission() {
+        try {
+          if (typeof window !== 'undefined' && 'Notification' in window && window.Notification && window.Notification.permission === 'default') {
+            window.Notification.requestPermission().catch(() => {});
+          }
+        } catch (e) {}
+      }
+
+      function sendSystemNotification(title, body) {
+        try {
+          if (typeof window !== 'undefined' && 'Notification' in window && window.Notification && window.Notification.permission === 'granted') {
+            new window.Notification(title, {
+              body,
+              icon: 'app-icon.png',
+              tag: 'aether-chrono-iris-done'
+            });
+          }
+        } catch (e) {}
+      }
+
+      function persistTimerState() {
+        const payload = {
+          mode,
+          isRunning,
+          targetHours,
+          targetMinutes,
+          targetSeconds,
+          countdownTotalMs,
+          countdownRemainingMs,
+          endTimestamp,
+          stopwatchElapsedMs,
+          startTimestamp,
+          laps,
+          soundMode: audio.soundMode
+        };
+        safeStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      }
+
+      function updateDocumentTitle() {
+        let nextTitle = DEFAULT_DOC_TITLE;
+        if (isRunning) {
+          const ms = mode === 'countdown' ? countdownRemainingMs : stopwatchElapsedMs;
+          const { mainStr } = formatTimeParts(ms);
+          const tag = mode === 'countdown' ? '倒數' : '碼錶';
+          nextTitle = `${mainStr} (${tag}) // CHRONO IRIS`;
+        }
+        if (nextTitle !== cachedDocTitle) {
+          cachedDocTitle = nextTitle;
+          document.title = nextTitle;
+        }
+      }
+
+      // ==========================================
+      // 4. 離屏預渲染發光精靈貼圖 (Offscreen Glowing Sprites) — 全瀏覽器相容無 roundRect 依賴
+      // ==========================================
+      function drawRoundedPillPath(targetCtx, x, y, w, h, r) {
+        const radius = Math.min(r, w * 0.5, h * 0.5);
+        targetCtx.beginPath();
+        targetCtx.moveTo(x + radius, y);
+        targetCtx.lineTo(x + w - radius, y);
+        targetCtx.arcTo(x + w, y, x + w, y + radius, radius);
+        targetCtx.lineTo(x + w, y + h - radius);
+        targetCtx.arcTo(x + w, y + h, x + w - radius, y + h, radius);
+        targetCtx.lineTo(x + radius, y + h);
+        targetCtx.arcTo(x, y + h, x, y + h - radius, radius);
+        targetCtx.lineTo(x, y + radius);
+        targetCtx.arcTo(x, y, x + radius, y, radius);
+        targetCtx.closePath();
+      }
+
+      function createGlowOrbSprite(size, innerColor, midColor, outerColor) {
+        const off = document.createElement('canvas');
+        off.width = size;
+        off.height = size;
+        const octx = off.getContext('2d');
+        const half = size * 0.5;
+        const grad = octx.createRadialGradient(half, half, 0, half, half, half);
+        grad.addColorStop(0, innerColor);
+        grad.addColorStop(0.32, midColor);
+        grad.addColorStop(0.7, outerColor);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        octx.fillStyle = grad;
+        octx.fillRect(0, 0, size, size);
+        return off;
+      }
+
+      function createStarFlareSprite(size, coreColor, glowColor) {
+        const off = document.createElement('canvas');
+        off.width = size;
+        off.height = size;
+        const octx = off.getContext('2d');
+        const half = size * 0.5;
+
+        const grad = octx.createRadialGradient(half, half, 0, half, half, half * 0.85);
+        grad.addColorStop(0, coreColor);
+        grad.addColorStop(0.35, glowColor);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        octx.fillStyle = grad;
+        octx.fillRect(0, 0, size, size);
+
+        octx.fillStyle = coreColor;
+        octx.beginPath();
+        const outerR = half * 0.92;
+        const innerR = half * 0.16;
+        for (let p = 0; p < 8; p++) {
+          const r = p % 2 === 0 ? outerR : innerR;
+          const a = (p * Math.PI) / 4;
+          const px = half + Math.cos(a) * r;
+          const py = half + Math.sin(a) * r;
+          if (p === 0) octx.moveTo(px, py);
+          else octx.lineTo(px, py);
+        }
+        octx.closePath();
+        octx.fill();
+        return off;
+      }
+
+      function createPlasmaStreakSprite(w, h, headColor, tailColor) {
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext('2d');
+        const cy = h * 0.5;
+
+        const glowGrad = octx.createLinearGradient(0, cy, w, cy);
+        glowGrad.addColorStop(0, 'rgba(168, 85, 247, 0)');
+        glowGrad.addColorStop(0.55, tailColor);
+        glowGrad.addColorStop(0.92, headColor);
+        glowGrad.addColorStop(1, '#ffffff');
+
+        octx.fillStyle = glowGrad;
+        drawRoundedPillPath(octx, 0, h * 0.2, w, h * 0.6, h * 0.3);
+        octx.fill();
+
+        octx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        drawRoundedPillPath(octx, w * 0.45, h * 0.38, w * 0.52, h * 0.24, h * 0.12);
+        octx.fill();
+        return off;
+      }
+
+      const SPRITES = {
+        orbWhite:   createGlowOrbSprite(32, '#ffffff', 'rgba(243, 232, 255, 0.85)', 'rgba(192, 132, 252, 0.25)'),
+        orbLight:   createGlowOrbSprite(32, '#f5f3ff', 'rgba(216, 180, 254, 0.8)',  'rgba(168, 85, 247, 0.22)'),
+        orbMagenta: createGlowOrbSprite(32, '#fdf4ff', 'rgba(232, 121, 249, 0.85)', 'rgba(192, 38, 211, 0.25)'),
+        orbDeep:    createGlowOrbSprite(32, '#e9d5ff', 'rgba(168, 85, 247, 0.75)',  'rgba(107, 33, 168, 0.2)'),
+        starWhite:  createStarFlareSprite(40, '#ffffff', 'rgba(232, 121, 249, 0.55)'),
+        starPurple: createStarFlareSprite(40, '#f3e8ff', 'rgba(192, 132, 252, 0.5)'),
+        streakPurple:  createPlasmaStreakSprite(64, 12, '#f3e8ff', 'rgba(192, 132, 252, 0.65)'),
+        streakMagenta: createPlasmaStreakSprite(64, 12, '#ffffff', 'rgba(232, 121, 249, 0.72)'),
+        supernovaCore: createGlowOrbSprite(256, 'rgba(255,255,255,0.95)', 'rgba(232,121,249,0.55)', 'rgba(168,85,247,0.16)')
+      };
+
+      const ORB_POOL_SPRITES = [SPRITES.orbWhite, SPRITES.orbLight, SPRITES.orbMagenta, SPRITES.orbDeep];
+
+      // ==========================================
+      // 5. 122Hz 零垃圾回收 (Zero-GC) 統一物理與粒子渲染引擎
+      // ==========================================
+      const REF_HZ = 122;
+      let width = 0;
+      let height = 0;
+
+      let targetPointerX = 0.5;
+      let targetPointerY = 0.5;
+      let smoothPointerX = 0.5;
+      let smoothPointerY = 0.5;
+      let currentFocusAngle = 0;
+      let bladeTwitchImpulse = 0;
+      let burstBoost = 0;
+
+      let angleOuterGyro = 0;
+      let anglePlasmaOuter = 0;
+      let anglePlasmaInner = 0;
+      let angleCoreCw = 0;
+      let angleCoreCcw = 0;
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resizeCanvas, { passive: true });
+      resizeCanvas();
+
+      // 預配置 260 顆背景奇點吸入星塵粒子
+      const AMBIENT_COUNT = 260;
+      const ambientVortexParticles = Array.from({ length: AMBIENT_COUNT }, (_, idx) => {
+        const maxOrbit = Math.max(window.innerWidth, window.innerHeight) * 0.65;
+        return {
+          angle: (Math.PI * 2 * idx) / AMBIENT_COUNT + Math.random() * 1.2,
+          radius: 32 + Math.random() * maxOrbit,
+          angularVel122: 0.0028 + Math.random() * 0.0072,
+          radialVel122: 0.28 + Math.random() * 0.42,
+          drawSize: 5 + Math.random() * 9,
+          sprite: ORB_POOL_SPRITES[idx & 3],
+          alpha: 0.28 + Math.random() * 0.68,
+          twinklePhase: Math.random() * Math.PI * 2,
+          twinkleSpeed: 0.04 + Math.random() * 0.07
+        };
+      });
+
+      // 預配置固定容量 520 顆超新星大爆發粒子物件池
+      const MAX_BURST_PARTICLES = 520;
+      const burstPool = Array.from({ length: MAX_BURST_PARTICLES }, () => ({
+        active: false,
+        kind: 0,
+        x: 0,
+        y: 0,
+        vx122: 0,
+        vy122: 0,
+        drag122: 0.97,
+        swirl122: 0,
+        size: 16,
+        alpha: 1,
+        life: 0,
+        decay122: 0.01,
+        rotation: 0,
+        rotSpeed122: 0,
+        phase: 0,
+        sprite: SPRITES.orbWhite
+      }));
+
+      // 預配置 24 道體積神光射線物件池
+      const MAX_RAYS = 24;
+      const rayPool = Array.from({ length: MAX_RAYS }, () => ({
+        active: false,
+        x: 0,
+        y: 0,
+        angle: 0,
+        angularVel122: 0,
+        innerRadius: 20,
+        length: 200,
+        growSpeed122: 18,
+        width: 3,
+        alpha: 0.5,
+        life: 0,
+        decay122: 0.018,
+        sprite: SPRITES.streakPurple
+      }));
+
+      // 預配置 4 道電漿震波環物件池
+      const MAX_SHOCK_RINGS = 4;
+      const shockRingPool = Array.from({ length: MAX_SHOCK_RINGS }, () => ({
+        active: false,
+        x: 0,
+        y: 0,
+        radius: 0,
+        maxRadius: 600,
+        speed122: 8,
+        lineWidth: 4,
+        color: '#ffffff',
+        alpha: 0.9
+      }));
+
+      let coreFlashIntensity = 0;
+
+      function triggerSupernovaParticleSpectacle(scaleMultiplier = 1.0) {
+        const cx = width * 0.5 + (smoothPointerX - 0.5) * 24;
+        const cy = height * 0.46 + (smoothPointerY - 0.5) * 24;
+        const diag = Math.hypot(width, height);
+
+        coreFlashIntensity = 1.0 * scaleMultiplier;
+
+        const ringConfigs = [
+          { r: 22, maxR: diag * 0.62, spd: 10.2, lw: 5.0, col: '#ffffff', a: 0.92 },
+          { r: 12, maxR: diag * 0.52, spd: 7.6,  lw: 3.4, col: '#e879f9', a: 0.85 },
+          { r: 5,  maxR: diag * 0.42, spd: 5.4,  lw: 2.2, col: '#c084fc', a: 0.75 }
+        ];
+        let rIdx = 0;
+        for (let i = 0; i < MAX_SHOCK_RINGS && rIdx < ringConfigs.length; i++) {
+          const sr = shockRingPool[i];
+          if (!sr.active) {
+            const cfg = ringConfigs[rIdx++];
+            sr.active = true;
+            sr.x = cx;
+            sr.y = cy;
+            sr.radius = cfg.r;
+            sr.maxRadius = cfg.maxR;
+            sr.speed122 = cfg.spd;
+            sr.lineWidth = cfg.lw;
+            sr.color = cfg.col;
+            sr.alpha = cfg.a;
+          }
+        }
+
+        const targetRays = Math.round(MAX_RAYS * scaleMultiplier);
+        let spawnedRays = 0;
+        for (let i = 0; i < MAX_RAYS && spawnedRays < targetRays; i++) {
+          const ray = rayPool[i];
+          if (!ray.active) {
+            const baseAng = (Math.PI * 2 * spawnedRays) / targetRays + (Math.random() - 0.5) * 0.14;
+            ray.active = true;
+            ray.x = cx;
+            ray.y = cy;
+            ray.angle = baseAng;
+            ray.angularVel122 = (Math.random() - 0.5) * 0.004;
+            ray.innerRadius = 18 + Math.random() * 24;
+            ray.length = (160 + Math.random() * diag * 0.42) * scaleMultiplier;
+            ray.growSpeed122 = 15 + Math.random() * 11;
+            ray.width = 6 + Math.random() * 10;
+            ray.alpha = 0.36 + Math.random() * 0.32;
+            ray.life = 1.0;
+            ray.decay122 = 0.017 + Math.random() * 0.011;
+            ray.sprite = (spawnedRays & 1) === 0 ? SPRITES.streakPurple : SPRITES.streakMagenta;
+            spawnedRays++;
+          }
+        }
+
+        const totalToSpawn = Math.round(MAX_BURST_PARTICLES * scaleMultiplier);
+        const streakLimit = Math.round(totalToSpawn * 0.44);
+        const spiralLimit = Math.round(totalToSpawn * 0.78);
+        let count = 0;
+
+        for (let i = 0; i < MAX_BURST_PARTICLES && count < totalToSpawn; i++) {
+          const p = burstPool[i];
+          if (p.active) continue;
+
+          p.active = true;
+          p.life = 1.0;
+
+          if (count < streakLimit) {
+            const ang = Math.random() * Math.PI * 2;
+            const speed = (6.8 + Math.pow(Math.random(), 0.78) * 18.5) * scaleMultiplier;
+            const startDist = 16 + Math.random() * 34;
+            p.kind = 0;
+            p.x = cx + Math.cos(ang) * startDist;
+            p.y = cy + Math.sin(ang) * startDist;
+            p.vx122 = Math.cos(ang) * speed;
+            p.vy122 = Math.sin(ang) * speed;
+            p.drag122 = 0.964 + Math.random() * 0.02;
+            p.swirl122 = (Math.random() - 0.5) * 0.022;
+            p.size = 24 + Math.random() * 34;
+            p.alpha = 0.85 + Math.random() * 0.15;
+            p.decay122 = 0.009 + Math.random() * 0.011;
+            p.sprite = (count & 1) === 0 ? SPRITES.streakPurple : SPRITES.streakMagenta;
+          } else if (count < spiralLimit) {
+            const armIndex = count % 12;
+            const ang = (Math.PI * 2 * armIndex) / 12 + (Math.random() - 0.5) * 0.26;
+            const radialSpd = (2.8 + Math.random() * 8.8) * scaleMultiplier;
+            const tangSpd = (5.4 + Math.random() * 11.0) * scaleMultiplier;
+            const startDist = 24 + Math.random() * 48;
+            p.kind = 1;
+            p.x = cx + Math.cos(ang) * startDist;
+            p.y = cy + Math.sin(ang) * startDist;
+            p.vx122 = Math.cos(ang) * radialSpd - Math.sin(ang) * tangSpd;
+            p.vy122 = Math.sin(ang) * radialSpd + Math.cos(ang) * tangSpd;
+            p.drag122 = 0.975 + Math.random() * 0.014;
+            p.swirl122 = 0.03 + Math.random() * 0.022;
+            p.size = 20 + Math.random() * 28;
+            p.alpha = 0.88;
+            p.decay122 = 0.0076 + Math.random() * 0.009;
+            p.sprite = (count % 3 === 0) ? SPRITES.streakMagenta : SPRITES.streakPurple;
+          } else {
+            const ang = Math.random() * Math.PI * 2;
+            const speed = (1.6 + Math.random() * 8.0) * scaleMultiplier;
+            const startDist = 14 + Math.random() * 60;
+            const isStar = (count & 1) === 0;
+            p.kind = isStar ? 2 : 3;
+            p.x = cx + Math.cos(ang) * startDist;
+            p.y = cy + Math.sin(ang) * startDist;
+            p.vx122 = Math.cos(ang) * speed;
+            p.vy122 = Math.sin(ang) * speed;
+            p.drag122 = 0.978 + Math.random() * 0.013;
+            p.swirl122 = 0;
+            p.phase = Math.random() * Math.PI * 2;
+            p.rotation = Math.random() * Math.PI;
+            p.rotSpeed122 = (Math.random() - 0.5) * 0.08;
+            p.size = isStar ? (14 + Math.random() * 18) : (12 + Math.random() * 22);
+            p.alpha = isStar ? 0.95 : 0.62;
+            p.decay122 = 0.0062 + Math.random() * 0.008;
+            p.sprite = isStar
+              ? ((count % 4 === 0) ? SPRITES.starWhite : SPRITES.starPurple)
+              : ORB_POOL_SPRITES[count & 3];
+          }
+          count++;
+        }
+      }
+
+      function handlePointerMove(clientX, clientY) {
+        targetPointerX = Math.max(0, Math.min(1, clientX / window.innerWidth));
+        targetPointerY = Math.max(0, Math.min(1, clientY / window.innerHeight));
+      }
+
+      window.addEventListener('mousemove', (e) => {
+        handlePointerMove(e.clientX, e.clientY);
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) {
+          handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      // ==========================================
+      // 6. 離線 / 背景 / 鎖屏真實系統時間戳同步引擎
+      // ==========================================
+      function syncRealWallClock(fromBackgroundReturn = false) {
+        if (!isRunning) return;
+        const wallNow = Date.now();
+
+        if (mode === 'countdown') {
+          if (!endTimestamp) {
+            endTimestamp = wallNow + countdownRemainingMs;
+          }
+          countdownRemainingMs = endTimestamp - wallNow;
+
+          const currentSecCeil = Math.max(0, Math.ceil(countdownRemainingMs / 1000));
+          if (currentSecCeil > 0 && currentSecCeil !== lastCountdownWholeSec) {
+            lastCountdownWholeSec = currentSecCeil;
+            if (!fromBackgroundReturn && !document.hidden) {
+              audio.playCountdownSecondPulse(currentSecCeil);
+            }
+            bladeTwitchImpulse = 1.0;
+          }
+
+          if (countdownRemainingMs <= 0) {
+            countdownRemainingMs = 0;
+            endTimestamp = null;
+            isRunning = false;
+            persistTimerState();
+            renderDisplay();
+            updateControlButtonsUI();
+            updateDocumentTitle();
+            irisSvg.classList.add('alarm-active');
+            audio.playAlarmComplete();
+            triggerSupernovaParticleSpectacle(0.85);
+            const { mainStr } = formatTimeParts(countdownTotalMs);
+            showToast(`倒數計時 (${mainStr}) 完成！`);
+            sendSystemNotification('AETHER // CHRONO IRIS', `倒數計時 (${mainStr}) 已完成！`);
+          } else {
+            renderDisplay();
+            updateDocumentTitle();
+          }
+        } else {
+          if (!startTimestamp) {
+            startTimestamp = wallNow - stopwatchElapsedMs;
+          }
+          stopwatchElapsedMs = Math.max(0, wallNow - startTimestamp);
+
+          const currentElapsedWholeSec = Math.floor(stopwatchElapsedMs / 1000);
+          if (currentElapsedWholeSec > 0 && currentElapsedWholeSec !== lastStopwatchWholeSec) {
+            lastStopwatchWholeSec = currentElapsedWholeSec;
+            if (!fromBackgroundReturn && !document.hidden) {
+              audio.playStopwatchSecondPulse(currentElapsedWholeSec);
+            }
+            bladeTwitchImpulse = 1.0;
+          }
+
+          renderDisplay();
+          updateDocumentTitle();
+        }
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          syncRealWallClock(true);
+          if (isFullscreenFocus) {
+            requestScreenWakeLock();
+          }
+        } else if (isRunning) {
+          persistTimerState();
+        }
+      });
+
+      window.addEventListener('pageshow', () => {
+        syncRealWallClock(true);
+      });
+
+      window.addEventListener('focus', () => {
+        syncRealWallClock(true);
+      });
+
+      let lastFrameTimestamp = performance.now();
+
+      function masterRenderLoop(now) {
+        const rawDt = (now - lastFrameTimestamp) / 1000;
+        const dt = Math.min(Math.max(rawDt, 0.0005), 0.05);
+        lastFrameTimestamp = now;
+
+        const step122 = dt * REF_HZ;
+
+        // 1. 以真實系統時間戳同步計時器邏輯
+        if (isRunning) {
+          syncRealWallClock(false);
+        }
+
+        // 2. 122Hz 指數阻尼彈簧平滑 (3D 視差與葉片聚焦)
+        const springLerp = 1 - Math.pow(0.88, step122);
+        smoothPointerX += (targetPointerX - smoothPointerX) * springLerp;
+        smoothPointerY += (targetPointerY - smoothPointerY) * springLerp;
+
+        const nx = (smoothPointerX - 0.5) * 2;
+        const ny = (smoothPointerY - 0.5) * 2;
+        const distFromCenter = Math.min(1, Math.hypot(nx, ny));
+
+        const rotY = nx * 9.5;
+        const rotX = -ny * 9.5;
+        parallaxWrapper.style.transform = `translate3d(0,0,0) perspective(900px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg)`;
+
+        if (bladeTwitchImpulse > 0.001) {
+          bladeTwitchImpulse *= Math.pow(0.84, step122);
+        } else {
+          bladeTwitchImpulse = 0;
+        }
+
+        const targetFocus = !isApertureOpen ? (1 - distFromCenter) * 16 : (-bladeTwitchImpulse * 5.2);
+        currentFocusAngle += (targetFocus - currentFocusAngle) * (1 - Math.pow(0.82, step122));
+        irisDynamicFocusGroup.setAttribute('transform', `rotate(${currentFocusAngle.toFixed(2)} 180 180)`);
+
+        // 3. 122Hz 陀螺儀外環與雙層電漿弧連續角速度積分
+        const speedMult = isRunning ? 3.1 : 1.0;
+        angleOuterGyro = (angleOuterGyro + 13 * speedMult * dt) % 360;
+        anglePlasmaOuter = (anglePlasmaOuter - 30 * speedMult * dt + 360) % 360;
+        anglePlasmaInner = (anglePlasmaInner + 24 * speedMult * dt) % 360;
+        angleCoreCw = (angleCoreCw + 42 * dt) % 360;
+        angleCoreCcw = (angleCoreCcw - 54 * dt + 360) % 360;
+
+        outerTelemetryGroup.setAttribute('transform', `rotate(${angleOuterGyro.toFixed(2)} 180 180)`);
+        plasmaOuterRing.setAttribute('transform', `rotate(${anglePlasmaOuter.toFixed(2)} 180 180)`);
+        plasmaInnerRing.setAttribute('transform', `rotate(${anglePlasmaInner.toFixed(2)} 180 180)`);
+        if (!isApertureOpen) {
+          coreRingCw.setAttribute('transform', `rotate(${angleCoreCw.toFixed(2)} 180 180)`);
+          coreRingCcw.setAttribute('transform', `rotate(${angleCoreCcw.toFixed(2)} 180 180)`);
+        }
+
+        // 4. 122Hz Canvas 極速離屏貼圖精靈合成渲染
+        ctx.clearRect(0, 0, width, height);
+        ctx.globalCompositeOperation = 'lighter';
+
+        const cx = width * 0.5 + (smoothPointerX - 0.5) * 24;
+        const cy = height * 0.46 + (smoothPointerY - 0.5) * 24;
+        const maxOrbit = Math.max(width, height) * 0.65;
+
+        if (burstBoost > 0.01) {
+          burstBoost *= Math.pow(0.93, step122);
+        } else {
+          burstBoost = 0;
+        }
+
+        if (coreFlashIntensity > 0.005) {
+          const flashDiameter = (180 + (1 - coreFlashIntensity) * Math.min(width, height) * 0.9);
+          const halfF = flashDiameter * 0.5;
+          ctx.globalAlpha = coreFlashIntensity;
+          ctx.drawImage(SPRITES.supernovaCore, cx - halfF, cy - halfF, flashDiameter, flashDiameter);
+          coreFlashIntensity *= Math.pow(0.91, step122);
+        }
+
+        for (let i = 0; i < MAX_RAYS; i++) {
+          const ray = rayPool[i];
+          if (!ray.active) continue;
+
+          ray.angle += ray.angularVel122 * step122;
+          ray.innerRadius += ray.growSpeed122 * 0.45 * step122;
+          ray.length += ray.growSpeed122 * step122;
+          ray.life -= ray.decay122 * step122;
+
+          if (ray.life <= 0) {
+            ray.active = false;
+            continue;
+          }
+
+          ctx.save();
+          ctx.translate(ray.x, ray.y);
+          ctx.rotate(ray.angle);
+          ctx.globalAlpha = ray.alpha * ray.life;
+          const h = ray.width * ray.life;
+          ctx.drawImage(ray.sprite, ray.innerRadius, -h * 0.5, ray.length, h);
+          ctx.restore();
+        }
+
+        for (let i = 0; i < MAX_SHOCK_RINGS; i++) {
+          const ring = shockRingPool[i];
+          if (!ring.active) continue;
+
+          ring.radius += ring.speed122 * step122;
+          const progress = ring.radius / ring.maxRadius;
+
+          if (progress >= 1) {
+            ring.active = false;
+            continue;
+          }
+
+          const fade = Math.pow(1 - progress, 1.4);
+          ctx.strokeStyle = ring.color;
+          ctx.lineWidth = Math.max(0.6, ring.lineWidth * fade);
+          ctx.globalAlpha = ring.alpha * fade;
+          ctx.beginPath();
+          ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        const hoverBoost = !isApertureOpen ? (1 + (1 - distFromCenter) * 1.45) : 1.0;
+        const ambientAlphaMult = isApertureOpen ? 0.62 : 1.0;
+        const openOrbitBoost = 0.85 + burstBoost * 6 + (isRunning ? 0.65 : 0);
+        const closedOrbitBoost = hoverBoost * (1.2 + burstBoost * 5);
+        const minSafeR = Math.min(width, height) * 0.25;
+
+        for (let i = 0; i < AMBIENT_COUNT; i++) {
+          const p = ambientVortexParticles[i];
+          p.twinklePhase += p.twinkleSpeed * step122;
+
+          if (!isApertureOpen) {
+            p.angle += p.angularVel122 * closedOrbitBoost * step122;
+            p.radius -= p.radialVel122 * hoverBoost * step122;
+            if (p.radius < 22) {
+              p.radius = maxOrbit * (0.65 + Math.random() * 0.35);
+              p.angle = Math.random() * Math.PI * 2;
+            }
+          } else {
+            p.angle += p.angularVel122 * openOrbitBoost * step122;
+            if (p.radius < minSafeR) {
+              p.radius += (3.4 + burstBoost * 7.5) * step122;
+            }
+          }
+
+          const x = cx + Math.cos(p.angle) * p.radius;
+          const y = cy + Math.sin(p.angle) * p.radius;
+          const twinkle = 0.65 + 0.35 * Math.sin(p.twinklePhase);
+          const halfS = p.drawSize * 0.5;
+
+          ctx.globalAlpha = p.alpha * ambientAlphaMult * twinkle;
+          ctx.drawImage(p.sprite, x - halfS, y - halfS, p.drawSize, p.drawSize);
+        }
+
+        for (let i = 0; i < MAX_BURST_PARTICLES; i++) {
+          const ep = burstPool[i];
+          if (!ep.active) continue;
+
+          ep.life -= ep.decay122 * step122;
+          if (ep.life <= 0) {
+            ep.active = false;
+            continue;
+          }
+
+          const dragFactor = Math.pow(ep.drag122, step122);
+
+          if (ep.kind === 0 || ep.kind === 1) {
+            if (ep.swirl122 !== 0) {
+              const swirlAng = ep.swirl122 * step122;
+              const cosA = Math.cos(swirlAng);
+              const sinA = Math.sin(swirlAng);
+              const nvx = ep.vx122 * cosA - ep.vy122 * sinA;
+              const nvy = ep.vx122 * sinA + ep.vy122 * cosA;
+              ep.vx122 = nvx;
+              ep.vy122 = nvy;
+            }
+
+            ep.vx122 *= dragFactor;
+            ep.vy122 *= dragFactor;
+            ep.x += ep.vx122 * step122;
+            ep.y += ep.vy122 * step122;
+
+            const speed = Math.hypot(ep.vx122, ep.vy122);
+            const heading = Math.atan2(ep.vy122, ep.vx122);
+            const stretchLen = Math.max(8, ep.size * (0.4 + speed * 0.085) * ep.life);
+            const thickness = Math.max(2.5, (ep.size * 0.18) * (0.45 + 0.55 * ep.life));
+
+            ctx.save();
+            ctx.translate(ep.x, ep.y);
+            ctx.rotate(heading);
+            ctx.globalAlpha = ep.alpha * ep.life;
+            ctx.drawImage(ep.sprite, -stretchLen * 0.85, -thickness * 0.5, stretchLen, thickness);
+            ctx.restore();
+          } else if (ep.kind === 2) {
+            ep.vx122 *= dragFactor;
+            ep.vy122 *= dragFactor;
+            ep.phase += 0.08 * step122;
+            ep.rotation += ep.rotSpeed122 * step122;
+
+            ep.x += (ep.vx122 + Math.cos(ep.phase) * 0.42) * step122;
+            ep.y += (ep.vy122 + Math.sin(ep.phase) * 0.42) * step122;
+
+            const shimmer = 0.6 + 0.4 * Math.sin(ep.phase * 2.2);
+            const drawD = ep.size * (0.5 + 0.5 * ep.life);
+
+            ctx.save();
+            ctx.translate(ep.x, ep.y);
+            ctx.rotate(ep.rotation);
+            ctx.globalAlpha = ep.alpha * ep.life * shimmer;
+            ctx.drawImage(ep.sprite, -drawD * 0.5, -drawD * 0.5, drawD, drawD);
+            ctx.restore();
+          } else {
+            ep.vx122 *= dragFactor;
+            ep.vy122 *= dragFactor;
+            ep.phase += 0.05 * step122;
+
+            ep.x += (ep.vx122 + Math.sin(ep.phase) * 0.35) * step122;
+            ep.y += (ep.vy122 + Math.cos(ep.phase) * 0.35) * step122;
+
+            const drawD = ep.size * (0.6 + 0.4 * ep.life);
+            ctx.globalAlpha = ep.alpha * ep.life;
+            ctx.drawImage(ep.sprite, ep.x - drawD * 0.5, ep.y - drawD * 0.5, drawD, drawD);
+          }
+        }
+
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        requestAnimationFrame(masterRenderLoop);
+      }
+
+      // ==========================================
+      // 7. 輔助顯示與記憶化光圈 HUD 更新函式
+      // ==========================================
+      function showToast(msg) {
+        toastMessage.textContent = msg;
+        toastBanner.classList.remove('opacity-0', '-translate-y-4');
+        toastBanner.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toastBanner.classList.remove('opacity-100', 'translate-y-0');
+          toastBanner.classList.add('opacity-0', '-translate-y-4');
+        }, 2800);
+      }
+
+      function formatTimeParts(ms) {
+        const safeMs = Math.max(0, Math.floor(ms));
+        const totalSeconds = Math.floor(safeMs / 1000);
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        const centiseconds = Math.floor((safeMs % 1000) / 10);
+
+        const pad = (n) => String(n).padStart(2, '0');
+        const mainStr = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+        const subStr = `.${pad(centiseconds)}`;
+
+        return { mainStr, subStr };
+      }
+
+      function updateRingProgress(ratio) {
+        const clamped = Math.max(0, Math.min(1, ratio));
+        const offsetStr = (CIRCUMFERENCE * (1 - clamped)).toFixed(2);
+        if (offsetStr !== cachedDashOffset) {
+          cachedDashOffset = offsetStr;
+          progressRing.style.strokeDashoffset = offsetStr;
+        }
+
+        const deg = Number((clamped * 360).toFixed(1));
+        if (deg !== cachedFlareDeg) {
+          cachedFlareDeg = deg;
+          progressFlareGroup.setAttribute('transform', `rotate(${deg} 180 180)`);
+        }
+
+        const isVisible = clamped > 0.005;
+        if (isVisible !== cachedFlareVisible) {
+          cachedFlareVisible = isVisible;
+          progressFlareGroup.setAttribute('opacity', isVisible ? '1' : '0');
+        }
+      }
+
+      function renderDisplay() {
+        if (mode === 'countdown') {
+          const { mainStr, subStr } = formatTimeParts(countdownRemainingMs);
+          if (mainStr !== cachedMainStr) {
+            cachedMainStr = mainStr;
+            mainTimeText.textContent = mainStr;
+          }
+          if (subStr !== cachedSubStr) {
+            cachedSubStr = subStr;
+            subTimeText.textContent = subStr;
+          }
+
+          const ratio = countdownTotalMs > 0 ? (countdownRemainingMs / countdownTotalMs) : 0;
+          updateRingProgress(ratio);
+        } else {
+          const { mainStr, subStr } = formatTimeParts(stopwatchElapsedMs);
+          if (mainStr !== cachedMainStr) {
+            cachedMainStr = mainStr;
+            mainTimeText.textContent = mainStr;
+          }
+          if (subStr !== cachedSubStr) {
+            cachedSubStr = subStr;
+            subTimeText.textContent = subStr;
+          }
+
+          const cycleMs = stopwatchElapsedMs % 60000;
+          updateRingProgress(cycleMs / 60000);
+        }
+      }
+
+      function updateControlButtonsUI() {
+        if (isRunning) {
+          startPauseText.textContent = '暫停';
+          playIcon.classList.add('hidden');
+          pauseIcon.classList.remove('hidden');
+          statusBadge.textContent = mode === 'countdown' ? '倒數運行中' : '碼錶計時中';
+          statusBadge.classList.add('text-fuchsia-300');
+        } else {
+          playIcon.classList.remove('hidden');
+          pauseIcon.classList.add('hidden');
+          statusBadge.classList.remove('text-fuchsia-300');
+          if (mode === 'countdown') {
+            const isPausedMidway = countdownTotalMs > 0 && countdownRemainingMs > 0 && countdownRemainingMs < countdownTotalMs;
+            startPauseText.textContent = isPausedMidway ? '繼續' : '開始';
+            statusBadge.textContent = (countdownTotalMs > 0 && countdownRemainingMs === 0)
+              ? '計時完成'
+              : (isPausedMidway ? '已暫停' : '待命就緒');
+          } else {
+            startPauseText.textContent = stopwatchElapsedMs > 0 ? '繼續' : '開始';
+            statusBadge.textContent = stopwatchElapsedMs > 0 ? '已暫停' : '碼錶就緒';
+          }
+        }
+
+        if (mode === 'stopwatch') {
+          lapBtn.classList.remove('hidden');
+          lapBtn.disabled = !isRunning && stopwatchElapsedMs === 0;
+        } else {
+          lapBtn.classList.add('hidden');
+        }
+      }
+
+      // ==========================================
+      // 8. 電影級光圈展開與收合控制
+      // ==========================================
+      function openAperture(instant = false) {
+        if (isApertureOpen) return;
+        isApertureOpen = true;
+
+        const revealHUD = () => {
+          irisSvg.classList.remove('engaging-lock');
+          irisSvg.classList.add('aperture-opened');
+          launchPrompt.classList.add('opacity-0', 'translate-y-3');
+
+          timerDisplayPanel.classList.remove('opacity-0', 'scale-90', 'pointer-events-none');
+          timerDisplayPanel.classList.add('opacity-100', 'scale-100');
+
+          topBar.classList.remove('opacity-0', '-translate-y-4', 'pointer-events-none');
+          middleControls.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+          bottomControls.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+
+          renderDisplay();
+          updateControlButtonsUI();
+        };
+
+        if (instant) {
+          revealHUD();
+        } else {
+          burstBoost = 1.0;
+          irisSvg.classList.add('engaging-lock');
+          audio.playIrisOpen();
+          triggerSupernovaParticleSpectacle(1.0);
+          setTimeout(revealHUD, 105);
+        }
+      }
+
+      function closeAperture() {
+        if (!isApertureOpen) return;
+        if (isRunning) {
+          pauseTimer();
+        }
+        if (isFullscreenFocus) {
+          exitFullscreenMode(true);
+        }
+        isApertureOpen = false;
+        audio.playIrisClose();
+
+        irisSvg.classList.remove('aperture-opened', 'alarm-active');
+        launchPrompt.classList.remove('opacity-0', 'translate-y-3');
+
+        timerDisplayPanel.classList.add('opacity-0', 'scale-90', 'pointer-events-none');
+        timerDisplayPanel.classList.remove('opacity-100', 'scale-100');
+
+        topBar.classList.add('opacity-0', '-translate-y-4', 'pointer-events-none');
+        middleControls.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
+        bottomControls.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
+      }
+
+      apertureStage.addEventListener('click', () => {
+        if (!isApertureOpen) {
+          openAperture(false);
+        } else if (isFullscreenFocus && isFullscreenCenterOnly) {
+          if (isRunning) pauseTimer();
+          else startTimer();
+        }
+      });
+
+      collapseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeAperture();
+      });
+
+      // ==========================================
+      // 9. 跨平台全螢幕專注模式 (支援「只顯示中間」與「顯示按鈕」雙切換)
+      // ==========================================
+      let isFullscreenFocus = false;
+      let isFullscreenCenterOnly = false;
+      let wakeLockSentinel = null;
+
+      function updateFullscreenCenterToggleUI() {
+        if (isFullscreenCenterOnly) {
+          document.body.classList.add('fs-center-only');
+          fsCenterToggleLabel.textContent = '顯示按鈕';
+          fsCenterToggleBtn.title = '切換為顯示操作按鈕';
+          fsCenterIconPure.classList.add('hidden');
+          fsCenterIconBtns.classList.remove('hidden');
+        } else {
+          document.body.classList.remove('fs-center-only');
+          fsCenterToggleLabel.textContent = '只顯示中間';
+          fsCenterToggleBtn.title = '切換為只顯示中間光圈';
+          fsCenterIconPure.classList.remove('hidden');
+          fsCenterIconBtns.classList.add('hidden');
+        }
+      }
+
+      fsCenterToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        isFullscreenCenterOnly = !isFullscreenCenterOnly;
+        updateFullscreenCenterToggleUI();
+        audio.playUiClick(isFullscreenCenterOnly ? 820 : 660, 0.075);
+        showToast(isFullscreenCenterOnly ? '已切換：只顯示中間光圈（點擊中央可暫停）' : '已切換：顯示暫停與操作按鈕');
+      });
+
+      async function requestScreenWakeLock() {
+        try {
+          if ('wakeLock' in navigator && !wakeLockSentinel) {
+            wakeLockSentinel = await navigator.wakeLock.request('screen');
+            wakeLockSentinel.addEventListener('release', () => {
+              wakeLockSentinel = null;
+            });
+          }
+        } catch (err) {}
+      }
+
+      async function releaseScreenWakeLock() {
+        try {
+          if (wakeLockSentinel) {
+            await wakeLockSentinel.release();
+            wakeLockSentinel = null;
+          }
+        } catch (err) {
+          wakeLockSentinel = null;
+        }
+      }
+
+      function getNativeFullscreenElement() {
+        return document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
+      }
+
+      async function enterFullscreenMode() {
+        if (isFullscreenFocus) return;
+        if (!isApertureOpen) {
+          openAperture(false);
+        }
+
+        isFullscreenFocus = true;
+        isFullscreenCenterOnly = false;
+        updateFullscreenCenterToggleUI();
+
+        document.body.classList.add('fullscreen-focus');
+        audio.playUiClick(840, 0.08);
+        requestScreenWakeLock();
+
+        const docEl = document.documentElement;
+        try {
+          if (!getNativeFullscreenElement()) {
+            if (docEl.requestFullscreen) {
+              await docEl.requestFullscreen();
+            } else if (docEl.webkitRequestFullscreen) {
+              docEl.webkitRequestFullscreen();
+            } else if (docEl.msRequestFullscreen) {
+              docEl.msRequestFullscreen();
+            }
+          }
+        } catch (err) {}
+
+        setTimeout(resizeCanvas, 120);
+        showToast('已進入全螢幕模式（右上可切換「只顯示中間」）');
+      }
+
+      async function exitFullscreenMode(silent = false) {
+        if (!isFullscreenFocus && !getNativeFullscreenElement()) return;
+
+        isFullscreenFocus = false;
+        isFullscreenCenterOnly = false;
+        document.body.classList.remove('fullscreen-focus', 'fs-center-only');
+        if (!silent) {
+          audio.playUiClick(540, 0.08);
+        }
+        releaseScreenWakeLock();
+
+        try {
+          if (getNativeFullscreenElement()) {
+            if (document.exitFullscreen) {
+              await document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+              document.webkitExitFullscreen();
+            } else if (document.msExitFullscreen) {
+              document.msExitFullscreen();
+            }
+          }
+        } catch (err) {}
+
+        setTimeout(resizeCanvas, 120);
+      }
+
+      function toggleFullscreenMode() {
+        if (isFullscreenFocus) {
+          exitFullscreenMode(false);
+        } else {
+          enterFullscreenMode();
+        }
+      }
+
+      fullscreenToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleFullscreenMode();
+      });
+
+      exitFullscreenFloatBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        exitFullscreenMode(false);
+      });
+
+      ['fullscreenchange', 'webkitfullscreenchange', 'msfullscreenchange'].forEach((evtName) => {
+        document.addEventListener(evtName, () => {
+          const nativeFs = getNativeFullscreenElement();
+          if (!nativeFs && isFullscreenFocus) {
+            isFullscreenFocus = false;
+            isFullscreenCenterOnly = false;
+            document.body.classList.remove('fullscreen-focus', 'fs-center-only');
+            releaseScreenWakeLock();
+            setTimeout(resizeCanvas, 120);
+          }
+        });
+      });
+
+      document.addEventListener('keydown', (e) => {
+        const activeTag = document.activeElement ? document.activeElement.tagName : '';
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+
+        if (e.key === 'f' || e.key === 'F') {
+          e.preventDefault();
+          toggleFullscreenMode();
+        } else if (e.key === 'Escape' && isFullscreenFocus) {
+          e.preventDefault();
+          exitFullscreenMode(false);
+        } else if (e.code === 'Space' && isApertureOpen) {
+          e.preventDefault();
+          if (isRunning) pauseTimer();
+          else startTimer();
+        }
+      });
+
+      // ==========================================
+      // 10. 三段式音效開關、模式切換與時間設定
+      // ==========================================
+      function syncSoundModeUI(currentMode) {
+        iconSoundFull.classList.add('hidden');
+        iconSoundUiOnly.classList.add('hidden');
+        iconSoundOff.classList.add('hidden');
+
+        if (currentMode === 'full') {
+          iconSoundFull.classList.remove('hidden');
+          soundModeShortLabel.textContent = '每秒音';
+          soundToggleBtn.title = '音效：全開（含每秒）';
+          soundToggleBtn.classList.add('border-purple-300/60');
+          soundToggleBtn.classList.remove('border-purple-300/15', 'opacity-65');
+        } else if (currentMode === 'ui_only') {
+          iconSoundUiOnly.classList.remove('hidden');
+          soundModeShortLabel.textContent = '僅操作';
+          soundToggleBtn.title = '音效：僅操作與結束（關閉每秒）';
+          soundToggleBtn.classList.add('border-purple-300/45');
+          soundToggleBtn.classList.remove('border-purple-300/15', 'opacity-65');
+        } else {
+          iconSoundOff.classList.remove('hidden');
+          soundModeShortLabel.textContent = '靜音';
+          soundToggleBtn.title = '音效：已靜音';
+          soundToggleBtn.classList.remove('border-purple-300/60', 'border-purple-300/45');
+          soundToggleBtn.classList.add('border-purple-300/15', 'opacity-65');
+        }
+      }
+
+      soundToggleBtn.addEventListener('click', () => {
+        const currentMode = audio.cycleMode();
+        syncSoundModeUI(currentMode);
+        persistTimerState();
+        if (currentMode === 'full') {
+          showToast('音效：全開（含每秒計時脈衝）');
+        } else if (currentMode === 'ui_only') {
+          showToast('音效：僅按鍵與完成提醒');
+        } else {
+          showToast('音效：全部靜音');
+        }
+      });
+
+      function switchMode(newMode, silent = false) {
+        if (mode === newMode && !silent) return;
+        if (!silent) {
+          audio.playUiClick(740);
+          if (isRunning) {
+            pauseTimer();
+          }
+        }
+        irisSvg.classList.remove('alarm-active');
+        mode = newMode;
+
+        if (mode === 'countdown') {
+          modeIndicator.style.transform = 'translate3d(0, 0, 0)';
+          tabCountdown.classList.remove('text-purple-300/60');
+          tabCountdown.classList.add('text-purple-100');
+          tabStopwatch.classList.remove('text-purple-100');
+          tabStopwatch.classList.add('text-purple-300/60');
+
+          countdownSetupPanel.classList.remove('hidden');
+          stopwatchLapsPanel.classList.add('hidden');
+        } else {
+          modeIndicator.style.transform = 'translate3d(calc(100% + 4px), 0, 0)';
+          tabStopwatch.classList.remove('text-purple-300/60');
+          tabStopwatch.classList.add('text-purple-100');
+          tabCountdown.classList.remove('text-purple-100');
+          tabCountdown.classList.add('text-purple-300/60');
+
+          countdownSetupPanel.classList.add('hidden');
+          stopwatchLapsPanel.classList.remove('hidden');
+        }
+
+        renderDisplay();
+        updateControlButtonsUI();
+        updateDocumentTitle();
+        if (!silent) {
+          persistTimerState();
+        }
+      }
+
+      tabCountdown.addEventListener('click', () => switchMode('countdown', false));
+      tabStopwatch.addEventListener('click', () => switchMode('stopwatch', false));
+
+      function updatePresetHighlights(totalSecs) {
+        presetTimeBtns.forEach((btn) => {
+          const btnSecs = Number(btn.dataset.secs);
+          if (btnSecs === totalSecs && totalSecs > 0) {
+            btn.className = 'preset-time-btn px-3 py-1.5 rounded-xl text-xs font-mono-tech font-semibold bg-purple-800/75 border border-purple-300/80 text-white active:scale-95 transition-all';
+          } else {
+            btn.className = 'preset-time-btn px-3 py-1.5 rounded-xl text-xs font-mono-tech font-semibold bg-purple-950/55 border border-purple-300/25 text-purple-200 hover:border-purple-300/75 hover:bg-purple-900/55 active:scale-95 transition-all';
+          }
+        });
+      }
+
+      function applyCountdownDuration(h, m, s) {
+        const clampedH = Math.max(0, Math.min(99, Math.floor(Number(h) || 0)));
+        const clampedM = Math.max(0, Math.min(59, Math.floor(Number(m) || 0)));
+        const clampedS = Math.max(0, Math.min(59, Math.floor(Number(s) || 0)));
+
+        targetHours = clampedH;
+        targetMinutes = clampedM;
+        targetSeconds = clampedS;
+
+        hoursInput.value = clampedH;
+        minutesInput.value = clampedM;
+        secondsInput.value = clampedS;
+
+        const totalSecs = clampedH * 3600 + clampedM * 60 + clampedS;
+        updatePresetHighlights(totalSecs);
+
+        if (isRunning) {
+          isRunning = false;
+        }
+        endTimestamp = null;
+        irisSvg.classList.remove('alarm-active');
+        countdownTotalMs = totalSecs * 1000;
+        countdownRemainingMs = countdownTotalMs;
+        lastCountdownWholeSec = null;
+        renderDisplay();
+        updateControlButtonsUI();
+        updateDocumentTitle();
+        persistTimerState();
+      }
+
+      minusHourBtn.addEventListener('click', () => {
+        audio.playUiClick(540);
+        applyCountdownDuration(targetHours - 1, targetMinutes, targetSeconds);
+      });
+      plusHourBtn.addEventListener('click', () => {
+        audio.playUiClick(660);
+        applyCountdownDuration(targetHours + 1, targetMinutes, targetSeconds);
+      });
+      minusMinBtn.addEventListener('click', () => {
+        audio.playUiClick(560);
+        applyCountdownDuration(targetHours, targetMinutes - 1, targetSeconds);
+      });
+      plusMinBtn.addEventListener('click', () => {
+        audio.playUiClick(680);
+        applyCountdownDuration(targetHours, targetMinutes + 1, targetSeconds);
+      });
+      minusSecBtn.addEventListener('click', () => {
+        audio.playUiClick(580);
+        applyCountdownDuration(targetHours, targetMinutes, targetSeconds - 1);
+      });
+      plusSecBtn.addEventListener('click', () => {
+        audio.playUiClick(700);
+        applyCountdownDuration(targetHours, targetMinutes, targetSeconds + 1);
+      });
+
+      [hoursInput, minutesInput, secondsInput].forEach((inputEl) => {
+        inputEl.addEventListener('change', () => {
+          audio.playUiClick(640);
+          applyCountdownDuration(hoursInput.value, minutesInput.value, secondsInput.value);
+        });
+      });
+
+      presetTimeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          audio.playUiClick(780);
+          const totalSecs = Number(btn.dataset.secs) || 0;
+          const h = Math.floor(totalSecs / 3600);
+          const m = Math.floor((totalSecs % 3600) / 60);
+          const s = totalSecs % 60;
+          applyCountdownDuration(h, m, s);
+        });
+      });
+
+      // ==========================================
+      // 11. 開始 / 暫停 / 重設 / 分圈控制 (錨定真實系統時間戳)
+      // ==========================================
+      function startTimer() {
+        if (isRunning) return;
+        audio.unlock();
+        const wallNow = Date.now();
+
+        if (mode === 'countdown') {
+          if (countdownTotalMs <= 0) {
+            audio.playUiClick(360, 0.08);
+            showToast('請先設定倒數時間（時 / 分 / 秒）');
+            return;
+          }
+          if (countdownRemainingMs <= 0) {
+            countdownRemainingMs = countdownTotalMs;
+          }
+          endTimestamp = wallNow + countdownRemainingMs;
+          lastCountdownWholeSec = Math.ceil(countdownRemainingMs / 1000);
+          requestSystemNotificationPermission();
+        } else {
+          startTimestamp = wallNow - stopwatchElapsedMs;
+          lastStopwatchWholeSec = Math.floor(stopwatchElapsedMs / 1000);
+        }
+
+        audio.playUiClick(840, 0.08);
+        irisSvg.classList.remove('alarm-active');
+        isRunning = true;
+        updateControlButtonsUI();
+        updateDocumentTitle();
+        persistTimerState();
+      }
+
+      function pauseTimer() {
+        if (!isRunning) return;
+        syncRealWallClock(false);
+        audio.playUiClick(500, 0.08);
+        isRunning = false;
+        endTimestamp = null;
+        startTimestamp = null;
+        updateControlButtonsUI();
+        updateDocumentTitle();
+        persistTimerState();
+      }
+
+      function resetTimer() {
+        audio.playUiClick(440, 0.09);
+        isRunning = false;
+        endTimestamp = null;
+        startTimestamp = null;
+        irisSvg.classList.remove('alarm-active');
+
+        if (mode === 'countdown') {
+          countdownRemainingMs = countdownTotalMs;
+          lastCountdownWholeSec = null;
+        } else {
+          stopwatchElapsedMs = 0;
+          lastStopwatchWholeSec = null;
+          laps = [];
+          renderLaps();
+        }
+
+        renderDisplay();
+        updateControlButtonsUI();
+        updateDocumentTitle();
+        persistTimerState();
+      }
+
+      startPauseBtn.addEventListener('click', () => {
+        if (isRunning) {
+          pauseTimer();
+        } else {
+          startTimer();
+        }
+      });
+
+      resetBtn.addEventListener('click', resetTimer);
+
+      function renderLaps() {
+        if (laps.length === 0) {
+          lapsList.innerHTML = `<li class="py-3 text-center text-purple-300/45 font-sans">尚無分圈紀錄，計時中可點擊「分圈」</li>`;
+          return;
+        }
+
+        lapsList.innerHTML = laps.map((lap) => {
+          const splitFormatted = formatTimeParts(lap.splitMs);
+          const totalFormatted = formatTimeParts(lap.totalMs);
+          return `
+            <li class="flex justify-between items-center py-1.5 px-2 text-purple-100 hover:bg-purple-900/30 rounded-lg">
+              <span class="text-fuchsia-300 font-semibold">#${String(lap.index).padStart(2, '0')}</span>
+              <span>+${splitFormatted.mainStr}${splitFormatted.subStr}</span>
+              <span class="text-purple-300/80">${totalFormatted.mainStr}${totalFormatted.subStr}</span>
+            </li>
+          `;
+        }).join('');
+      }
+
+      lapBtn.addEventListener('click', () => {
+        if (mode !== 'stopwatch' || stopwatchElapsedMs === 0) return;
+        if (isRunning) {
+          syncRealWallClock(false);
+        }
+        audio.playLapCapture();
+
+        const prevTotal = laps.length > 0 ? laps[0].totalMs : 0;
+        const splitMs = Math.max(0, stopwatchElapsedMs - prevTotal);
+
+        laps.unshift({
+          index: laps.length + 1,
+          splitMs,
+          totalMs: stopwatchElapsedMs
+        });
+
+        renderLaps();
+        persistTimerState();
+      });
+
+      // ==========================================
+      // 12. 啟動時還原背景 / 關閉前的計時進度
+      // ==========================================
+      function restorePersistedState() {
+        try {
+          const raw = safeStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (!saved || typeof saved !== 'object') return;
+
+          if (saved.soundMode && ['full', 'ui_only', 'muted'].includes(saved.soundMode)) {
+            audio.soundMode = saved.soundMode;
+            syncSoundModeUI(audio.soundMode);
+          }
+
+          targetHours = Math.max(0, Math.min(99, Math.floor(Number(saved.targetHours) || 0)));
+          targetMinutes = Math.max(0, Math.min(59, Math.floor(Number(saved.targetMinutes) || 0)));
+          targetSeconds = Math.max(0, Math.min(59, Math.floor(Number(saved.targetSeconds) || 0)));
+          hoursInput.value = targetHours;
+          minutesInput.value = targetMinutes;
+          secondsInput.value = targetSeconds;
+
+          countdownTotalMs = Math.max(0, Number(saved.countdownTotalMs) || (targetHours * 3600 + targetMinutes * 60 + targetSeconds) * 1000);
+          countdownRemainingMs = Math.max(0, Number(saved.countdownRemainingMs) || 0);
+          stopwatchElapsedMs = Math.max(0, Number(saved.stopwatchElapsedMs) || 0);
+          laps = Array.isArray(saved.laps) ? saved.laps : [];
+          updatePresetHighlights(Math.floor(countdownTotalMs / 1000));
+          renderLaps();
+
+          const savedMode = saved.mode === 'stopwatch' ? 'stopwatch' : 'countdown';
+          switchMode(savedMode, true);
+
+          const wallNow = Date.now();
+          let shouldAutoOpen = false;
+
+          if (saved.isRunning) {
+            if (savedMode === 'countdown' && saved.endTimestamp) {
+              const remaining = saved.endTimestamp - wallNow;
+              if (remaining > 0) {
+                countdownRemainingMs = remaining;
+                endTimestamp = saved.endTimestamp;
+                lastCountdownWholeSec = Math.ceil(remaining / 1000);
+                isRunning = true;
+                shouldAutoOpen = true;
+              } else {
+                countdownRemainingMs = 0;
+                endTimestamp = null;
+                isRunning = false;
+                shouldAutoOpen = true;
+                irisSvg.classList.add('alarm-active');
+                const { mainStr } = formatTimeParts(countdownTotalMs);
+                setTimeout(() => showToast(`倒數計時 (${mainStr}) 已於背景完成！`), 250);
+              }
+            } else if (savedMode === 'stopwatch' && saved.startTimestamp) {
+              stopwatchElapsedMs = Math.max(0, wallNow - saved.startTimestamp);
+              startTimestamp = saved.startTimestamp;
+              lastStopwatchWholeSec = Math.floor(stopwatchElapsedMs / 1000);
+              isRunning = true;
+              shouldAutoOpen = true;
+            }
+          } else {
+            const hasPausedCountdown = savedMode === 'countdown' && countdownTotalMs > 0 && countdownRemainingMs > 0 && countdownRemainingMs < countdownTotalMs;
+            const hasPausedStopwatch = savedMode === 'stopwatch' && (stopwatchElapsedMs > 0 || laps.length > 0);
+            if (hasPausedCountdown || hasPausedStopwatch) {
+              shouldAutoOpen = true;
+            }
+          }
+
+          renderDisplay();
+          updateControlButtonsUI();
+          updateDocumentTitle();
+          persistTimerState();
+
+          if (shouldAutoOpen) {
+            openAperture(true);
+          }
+        } catch (e) {}
+      }
+
+      restorePersistedState();
+      renderDisplay();
+      requestAnimationFrame(masterRenderLoop);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initAetherIrisTimer);
+    } else {
+      initAetherIrisTimer();
+    }
+  </script>
+</body>
+</html>
