@@ -8,7 +8,6 @@
   <meta name="apple-mobile-web-app-title" content="CHRONO IRIS" />
   <meta name="theme-color" content="#06030f" />
   <title>AETHER // 未來科技光圈計時器</title>
-  <link rel="apple-touch-icon" href="app-icon.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="app-icon.png" />
   <link rel="icon" type="image/png" href="app-icon.png" />
   <link rel="shortcut icon" href="app-icon.png" />
@@ -817,32 +816,6 @@
   </div>
 
   <script>
-    // 僅在真實 http/https 網域環境下綁定指向 app-icon.png 的 manifest，避免在 about:srcdoc 預覽框架內拋出 Invalid URL
-    (function attachHomeScreenManifest() {
-      try {
-        if (!window.location || !String(window.location.protocol).startsWith('http')) return;
-        if (typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) return;
-        const iconUrl = new URL('app-icon.png', window.location.href).href;
-        const manifestObj = {
-          name: 'AETHER // CHRONO IRIS',
-          short_name: 'CHRONO IRIS',
-          start_url: window.location.href,
-          display: 'standalone',
-          background_color: '#06030f',
-          theme_color: '#06030f',
-          icons: [
-            { src: iconUrl, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-            { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-          ]
-        };
-        const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-        const link = document.createElement('link');
-        link.rel = 'manifest';
-        link.href = URL.createObjectURL(blob);
-        document.head.appendChild(link);
-      } catch (e) {}
-    })();
-
     // 安全儲存區封裝：在沙盒預覽框架或無痕模式無法存取 localStorage 時自動降級至記憶體暫存，絕不中斷初始化
     const safeStorage = (function () {
       const memoryStore = {};
@@ -863,6 +836,12 @@
         }
       };
     })();
+
+    // 數值合法性驗證輔助，避免損毀的儲存資料產生 NaN
+    function safeFiniteNumber(val, fallback) {
+      const n = Number(val);
+      return Number.isFinite(n) ? n : fallback;
+    }
 
     function initAetherIrisTimer() {
       // ==========================================
@@ -1428,11 +1407,12 @@
       let targetSeconds = 0;
       let countdownTotalMs = 0;
       let countdownRemainingMs = 0;
-      let endTimestamp = null; // 倒數計時的真實系統結束時間戳 (Date.now())
+      let countdownEndWallMs = null; // 倒數計時的真實系統結束時間戳 (Date.now())
       let lastCountdownWholeSec = null;
+      let hasCompletedCurrentRun = false;
 
       let stopwatchElapsedMs = 0;
-      let startTimestamp = null; // 碼錶計時的真實系統起始時間戳 (Date.now())
+      let stopwatchStartWallMs = null; // 碼錶計時的真實系統起始時間戳 (Date.now())
       let lastStopwatchWholeSec = null;
       let laps = [];
       let toastTimeout = null;
@@ -1443,77 +1423,252 @@
       let cachedDashOffset = '';
       let cachedFlareDeg = -1;
       let cachedFlareVisible = false;
-      let cachedDocTitle = '';
+      let cachedTitleSec = -1;
+      let cachedTitleRunning = false;
 
-      // 安全系統通知輔助（完整防禦 iOS Safari 無 Notification 物件）
+      // ==========================================
+      // 背景獨立執行緒 (Safe Inline Web Worker + Timer Fallback)：
+      // 退出或最小化視窗時不被瀏覽器節流，時間到立即觸發系統通知與標題更新
+      // ==========================================
+      let backgroundWorker = null;
+      let fallbackBgInterval = null;
+      let fallbackBgTimeout = null;
+
+      function clearFallbackBackgroundTimers() {
+        if (fallbackBgInterval !== null) {
+          clearInterval(fallbackBgInterval);
+          fallbackBgInterval = null;
+        }
+        if (fallbackBgTimeout !== null) {
+          clearTimeout(fallbackBgTimeout);
+          fallbackBgTimeout = null;
+        }
+      }
+
+      try {
+        if (typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
+          const workerCode = `
+            let timerId = null;
+            let endWallMs = null;
+            let durationLabel = '';
+
+            function stopTicker() {
+              if (timerId !== null) {
+                clearInterval(timerId);
+                timerId = null;
+              }
+            }
+
+            self.onmessage = function(e) {
+              const data = e.data || {};
+              if (data.type === 'START') {
+                endWallMs = data.endWallMs;
+                durationLabel = data.durationLabel || '';
+                stopTicker();
+                timerId = setInterval(() => {
+                  if (endWallMs !== null && Date.now() >= endWallMs) {
+                    const doneLabel = durationLabel;
+                    endWallMs = null;
+                    stopTicker();
+                    self.postMessage({ type: 'TIME_UP', durationLabel: doneLabel });
+                  }
+                }, 250);
+              } else if (data.type === 'STOP') {
+                endWallMs = null;
+                stopTicker();
+              }
+            };
+          `;
+          const workerBlob = new Blob([workerCode], { type: 'application/javascript' });
+          const workerUrl = URL.createObjectURL(workerBlob);
+          backgroundWorker = new Worker(workerUrl);
+          backgroundWorker.onmessage = (e) => {
+            if (e.data && e.data.type === 'TIME_UP') {
+              handleCountdownFinished(document.hidden);
+            }
+          };
+          backgroundWorker.onerror = () => {
+            backgroundWorker = null;
+          };
+        }
+      } catch (e) {
+        backgroundWorker = null;
+      }
+
+      function syncBackgroundMonitor() {
+        clearFallbackBackgroundTimers();
+
+        if (isRunning && mode === 'countdown' && countdownEndWallMs) {
+          const { mainStr } = formatTimeParts(countdownTotalMs);
+
+          // 1. 優先同步給獨立 Web Worker
+          if (backgroundWorker) {
+            try {
+              backgroundWorker.postMessage({
+                type: 'START',
+                endWallMs: countdownEndWallMs,
+                durationLabel: mainStr
+              });
+            } catch (e) {}
+          }
+
+          // 2. 同步配置標準 setTimeout / setInterval 雙重備援（在 CSP 禁止 Blob Worker 的沙盒環境依然精準運作）
+          const delayMs = Math.max(0, countdownEndWallMs - Date.now());
+          fallbackBgTimeout = setTimeout(() => {
+            if (isRunning && mode === 'countdown' && countdownEndWallMs && Date.now() >= countdownEndWallMs) {
+              handleCountdownFinished(document.hidden);
+            }
+          }, delayMs + 20);
+
+          fallbackBgInterval = setInterval(() => {
+            if (!isRunning || mode !== 'countdown' || !countdownEndWallMs) {
+              clearFallbackBackgroundTimers();
+              return;
+            }
+            const rem = Math.max(0, countdownEndWallMs - Date.now());
+            countdownRemainingMs = rem;
+            updateDocumentTitle(false);
+            if (rem <= 0) {
+              handleCountdownFinished(document.hidden);
+            }
+          }, 500);
+        } else if (isRunning && mode === 'stopwatch' && stopwatchStartWallMs) {
+          if (backgroundWorker) {
+            try {
+              backgroundWorker.postMessage({ type: 'STOP' });
+            } catch (e) {}
+          }
+          // 碼錶在背景切換時亦定時更新分頁標題時間
+          fallbackBgInterval = setInterval(() => {
+            if (!isRunning || mode !== 'stopwatch' || !stopwatchStartWallMs) {
+              clearFallbackBackgroundTimers();
+              return;
+            }
+            stopwatchElapsedMs = Math.max(0, Date.now() - stopwatchStartWallMs);
+            updateDocumentTitle(false);
+          }, 500);
+        } else {
+          if (backgroundWorker) {
+            try {
+              backgroundWorker.postMessage({ type: 'STOP' });
+            } catch (e) {}
+          }
+        }
+      }
+
+      // 安全系統通知輔助（支援 ServiceWorker 與標準 Notification API，完整防禦 iOS Safari / 沙盒限制）
       function requestSystemNotificationPermission() {
         try {
           if (typeof window !== 'undefined' && 'Notification' in window && window.Notification && window.Notification.permission === 'default') {
-            window.Notification.requestPermission().catch(() => {});
+            const permPromise = window.Notification.requestPermission();
+            if (permPromise && typeof permPromise.catch === 'function') {
+              permPromise.catch(() => {});
+            }
           }
         } catch (e) {}
       }
 
       function sendSystemNotification(title, body) {
         try {
-          if (typeof window !== 'undefined' && 'Notification' in window && window.Notification && window.Notification.permission === 'granted') {
-            new window.Notification(title, {
-              body,
-              icon: 'app-icon.png',
-              tag: 'aether-chrono-iris-done'
-            });
+          if (typeof window === 'undefined' || !('Notification' in window) || !window.Notification) return;
+          if (window.Notification.permission !== 'granted') return;
+
+          const options = {
+            body,
+            icon: 'app-icon.png',
+            tag: 'aether-timer-complete',
+            renotify: true
+          };
+
+          if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+            navigator.serviceWorker.ready
+              .then((reg) => {
+                if (reg && typeof reg.showNotification === 'function') {
+                  return reg.showNotification(title, options);
+                }
+                const notif = new window.Notification(title, options);
+                notif.onclick = () => {
+                  try { window.focus(); } catch (err) {}
+                  notif.close();
+                };
+              })
+              .catch(() => {
+                try {
+                  const notif = new window.Notification(title, options);
+                  notif.onclick = () => {
+                    try { window.focus(); } catch (err) {}
+                    notif.close();
+                  };
+                } catch (err) {}
+              });
+          } else {
+            const notif = new window.Notification(title, options);
+            notif.onclick = () => {
+              try { window.focus(); } catch (err) {}
+              notif.close();
+            };
           }
         } catch (e) {}
       }
 
       function persistTimerState() {
-        const payload = {
-          mode,
-          isRunning,
-          targetHours,
-          targetMinutes,
-          targetSeconds,
-          countdownTotalMs,
-          countdownRemainingMs,
-          endTimestamp,
-          stopwatchElapsedMs,
-          startTimestamp,
-          laps,
-          soundMode: audio.soundMode
-        };
-        safeStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        try {
+          const payload = {
+            mode,
+            isRunning,
+            targetHours,
+            targetMinutes,
+            targetSeconds,
+            countdownTotalMs,
+            countdownRemainingMs,
+            countdownEndWallMs,
+            stopwatchElapsedMs,
+            stopwatchStartWallMs,
+            laps,
+            soundMode: audio.soundMode
+          };
+          safeStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (e) {}
       }
 
-      function updateDocumentTitle() {
-        let nextTitle = DEFAULT_DOC_TITLE;
-        if (isRunning) {
+      function updateDocumentTitle(force = false) {
+        try {
+          if (!isRunning) {
+            if (cachedTitleRunning || force) {
+              cachedTitleRunning = false;
+              cachedTitleSec = -1;
+              document.title = DEFAULT_DOC_TITLE;
+            }
+            return;
+          }
+
           const ms = mode === 'countdown' ? countdownRemainingMs : stopwatchElapsedMs;
-          const { mainStr } = formatTimeParts(ms);
-          const tag = mode === 'countdown' ? '倒數' : '碼錶';
-          nextTitle = `${mainStr} (${tag}) // CHRONO IRIS`;
-        }
-        if (nextTitle !== cachedDocTitle) {
-          cachedDocTitle = nextTitle;
-          document.title = nextTitle;
-        }
+          const wholeSec = mode === 'countdown' ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
+          if (!force && cachedTitleRunning && wholeSec === cachedTitleSec) return;
+
+          cachedTitleRunning = true;
+          cachedTitleSec = wholeSec;
+          const { mainStr } = formatTimeParts(wholeSec * 1000);
+          document.title = `${mainStr} | AETHER 計時器`;
+        } catch (e) {}
       }
 
       // ==========================================
-      // 4. 離屏預渲染發光精靈貼圖 (Offscreen Glowing Sprites) — 全瀏覽器相容無 roundRect 依賴
+      // 4. 離屏預渲染發光精靈貼圖 (Offscreen Glowing Sprites) — 122Hz 零卡頓核心
       // ==========================================
-      function drawRoundedPillPath(targetCtx, x, y, w, h, r) {
+      function drawRoundedPill(octx, x, y, w, h, r) {
         const radius = Math.min(r, w * 0.5, h * 0.5);
-        targetCtx.beginPath();
-        targetCtx.moveTo(x + radius, y);
-        targetCtx.lineTo(x + w - radius, y);
-        targetCtx.arcTo(x + w, y, x + w, y + radius, radius);
-        targetCtx.lineTo(x + w, y + h - radius);
-        targetCtx.arcTo(x + w, y + h, x + w - radius, y + h, radius);
-        targetCtx.lineTo(x + radius, y + h);
-        targetCtx.arcTo(x, y + h, x, y + h - radius, radius);
-        targetCtx.lineTo(x, y + radius);
-        targetCtx.arcTo(x, y, x + radius, y, radius);
-        targetCtx.closePath();
+        octx.beginPath();
+        octx.moveTo(x + radius, y);
+        octx.lineTo(x + w - radius, y);
+        octx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        octx.lineTo(x + w, y + h - radius);
+        octx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        octx.lineTo(x + radius, y + h);
+        octx.quadraticCurveTo(x, y + h, x, y + h - radius);
+        octx.lineTo(x, y + radius);
+        octx.quadraticCurveTo(x, y, x + radius, y);
+        octx.closePath();
       }
 
       function createGlowOrbSprite(size, innerColor, midColor, outerColor) {
@@ -1577,11 +1732,11 @@
         glowGrad.addColorStop(1, '#ffffff');
 
         octx.fillStyle = glowGrad;
-        drawRoundedPillPath(octx, 0, h * 0.2, w, h * 0.6, h * 0.3);
+        drawRoundedPill(octx, 0, h * 0.2, w, h * 0.6, h * 0.3);
         octx.fill();
 
         octx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-        drawRoundedPillPath(octx, w * 0.45, h * 0.38, w * 0.52, h * 0.24, h * 0.12);
+        drawRoundedPill(octx, w * 0.45, h * 0.38, w * 0.52, h * 0.24, h * 0.12);
         octx.fill();
         return off;
       }
@@ -1623,8 +1778,8 @@
 
       function resizeCanvas() {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        width = window.innerWidth;
-        height = window.innerHeight;
+        width = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 360);
+        height = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 640);
         canvas.width = width * dpr;
         canvas.height = height * dpr;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1635,7 +1790,7 @@
       // 預配置 260 顆背景奇點吸入星塵粒子
       const AMBIENT_COUNT = 260;
       const ambientVortexParticles = Array.from({ length: AMBIENT_COUNT }, (_, idx) => {
-        const maxOrbit = Math.max(window.innerWidth, window.innerHeight) * 0.65;
+        const maxOrbit = Math.max(width, height) * 0.65;
         return {
           angle: (Math.PI * 2 * idx) / AMBIENT_COUNT + Math.random() * 1.2,
           radius: 32 + Math.random() * maxOrbit,
@@ -1649,7 +1804,7 @@
         };
       });
 
-      // 預配置固定容量 520 顆超新星大爆發粒子物件池
+      // 預配置固定容量 520 顆超新星大爆發粒子物件池 (零 runtime 記憶體配置)
       const MAX_BURST_PARTICLES = 520;
       const burstPool = Array.from({ length: MAX_BURST_PARTICLES }, () => ({
         active: false,
@@ -1827,8 +1982,10 @@
       }
 
       function handlePointerMove(clientX, clientY) {
-        targetPointerX = Math.max(0, Math.min(1, clientX / window.innerWidth));
-        targetPointerY = Math.max(0, Math.min(1, clientY / window.innerHeight));
+        const w = window.innerWidth || width || 1;
+        const h = window.innerHeight || height || 1;
+        targetPointerX = Math.max(0, Math.min(1, clientX / w));
+        targetPointerY = Math.max(0, Math.min(1, clientY / h));
       }
 
       window.addEventListener('mousemove', (e) => {
@@ -1841,95 +1998,116 @@
         }
       }, { passive: true });
 
+      let lastFrameTimestamp = performance.now();
+
       // ==========================================
-      // 6. 離線 / 背景 / 鎖屏真實系統時間戳同步引擎
+      // 6. 離線 / 背景 / 鎖屏真實系統時間戳同步引擎 & 零卡頓瞬時恢復
       // ==========================================
+      function handleCountdownFinished(isPassiveReturn = false) {
+        if (hasCompletedCurrentRun) return;
+        hasCompletedCurrentRun = true;
+
+        countdownRemainingMs = 0;
+        countdownEndWallMs = null;
+        isRunning = false;
+        syncBackgroundMonitor();
+        persistTimerState();
+        renderDisplay();
+        updateControlButtonsUI();
+        updateDocumentTitle(true);
+
+        irisSvg.classList.add('alarm-active');
+        audio.playAlarmComplete();
+
+        // 僅在當下即時歸零時觸發全屏粒子大爆發，切回分頁被動同步時跳過重型粒子爆發以維持零卡頓流暢
+        if (!isPassiveReturn) {
+          triggerSupernovaParticleSpectacle(0.85);
+        }
+
+        const { mainStr } = formatTimeParts(countdownTotalMs);
+        showToast(`倒數計時 (${mainStr}) 完成！`);
+        sendSystemNotification('AETHER // 倒數計時完成！', `設定時間 ${mainStr} 已倒數結束`);
+      }
+
       function syncRealWallClock(fromBackgroundReturn = false) {
         if (!isRunning) return;
         const wallNow = Date.now();
 
         if (mode === 'countdown') {
-          if (!endTimestamp) {
-            endTimestamp = wallNow + countdownRemainingMs;
+          if (!Number.isFinite(countdownEndWallMs)) {
+            countdownEndWallMs = wallNow + countdownRemainingMs;
           }
-          countdownRemainingMs = endTimestamp - wallNow;
+          countdownRemainingMs = Math.max(0, countdownEndWallMs - wallNow);
 
           const currentSecCeil = Math.max(0, Math.ceil(countdownRemainingMs / 1000));
           if (currentSecCeil > 0 && currentSecCeil !== lastCountdownWholeSec) {
             lastCountdownWholeSec = currentSecCeil;
             if (!fromBackgroundReturn && !document.hidden) {
               audio.playCountdownSecondPulse(currentSecCeil);
+              bladeTwitchImpulse = 1.0;
             }
-            bladeTwitchImpulse = 1.0;
           }
 
           if (countdownRemainingMs <= 0) {
-            countdownRemainingMs = 0;
-            endTimestamp = null;
-            isRunning = false;
-            persistTimerState();
-            renderDisplay();
-            updateControlButtonsUI();
-            updateDocumentTitle();
-            irisSvg.classList.add('alarm-active');
-            audio.playAlarmComplete();
-            triggerSupernovaParticleSpectacle(0.85);
-            const { mainStr } = formatTimeParts(countdownTotalMs);
-            showToast(`倒數計時 (${mainStr}) 完成！`);
-            sendSystemNotification('AETHER // CHRONO IRIS', `倒數計時 (${mainStr}) 已完成！`);
+            handleCountdownFinished(fromBackgroundReturn);
           } else {
             renderDisplay();
-            updateDocumentTitle();
+            updateDocumentTitle(fromBackgroundReturn);
           }
         } else {
-          if (!startTimestamp) {
-            startTimestamp = wallNow - stopwatchElapsedMs;
+          if (!Number.isFinite(stopwatchStartWallMs)) {
+            stopwatchStartWallMs = wallNow - stopwatchElapsedMs;
           }
-          stopwatchElapsedMs = Math.max(0, wallNow - startTimestamp);
+          stopwatchElapsedMs = Math.max(0, wallNow - stopwatchStartWallMs);
 
           const currentElapsedWholeSec = Math.floor(stopwatchElapsedMs / 1000);
           if (currentElapsedWholeSec > 0 && currentElapsedWholeSec !== lastStopwatchWholeSec) {
             lastStopwatchWholeSec = currentElapsedWholeSec;
             if (!fromBackgroundReturn && !document.hidden) {
               audio.playStopwatchSecondPulse(currentElapsedWholeSec);
+              bladeTwitchImpulse = 1.0;
             }
-            bladeTwitchImpulse = 1.0;
           }
 
           renderDisplay();
-          updateDocumentTitle();
+          updateDocumentTitle(fromBackgroundReturn);
         }
+      }
+
+      function handleSeamlessReturn() {
+        // 重設上一幀時間戳，確保切回瞬間的 dt 只有 ~0.008s，完全消除物理彈簧與光圈暴衝卡頓
+        lastFrameTimestamp = performance.now();
+        bladeTwitchImpulse = 0;
+        burstBoost = 0;
+        syncRealWallClock(true);
       }
 
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
-          syncRealWallClock(true);
+          handleSeamlessReturn();
           if (isFullscreenFocus) {
             requestScreenWakeLock();
           }
-        } else if (isRunning) {
-          persistTimerState();
         }
       });
 
       window.addEventListener('pageshow', () => {
-        syncRealWallClock(true);
+        handleSeamlessReturn();
       });
 
       window.addEventListener('focus', () => {
-        syncRealWallClock(true);
+        handleSeamlessReturn();
       });
-
-      let lastFrameTimestamp = performance.now();
 
       function masterRenderLoop(now) {
         const rawDt = (now - lastFrameTimestamp) / 1000;
         const dt = Math.min(Math.max(rawDt, 0.0005), 0.05);
         lastFrameTimestamp = now;
 
+        // 122Hz 歸一化步長倍率 (幕後驅動所有物理、粒子與光圈動畫)
         const step122 = dt * REF_HZ;
 
-        // 1. 以真實系統時間戳同步計時器邏輯
+        // 1. 以真實系統時間戳更新計時器邏輯
         if (isRunning) {
           syncRealWallClock(false);
         }
@@ -1987,6 +2165,7 @@
           burstBoost = 0;
         }
 
+        // 4A. 中央超新星白紫核心閃光
         if (coreFlashIntensity > 0.005) {
           const flashDiameter = (180 + (1 - coreFlashIntensity) * Math.min(width, height) * 0.9);
           const halfF = flashDiameter * 0.5;
@@ -1995,6 +2174,7 @@
           coreFlashIntensity *= Math.pow(0.91, step122);
         }
 
+        // 4B. 體積神光射線
         for (let i = 0; i < MAX_RAYS; i++) {
           const ray = rayPool[i];
           if (!ray.active) continue;
@@ -2018,6 +2198,7 @@
           ctx.restore();
         }
 
+        // 4C. 三重擴散電漿震波環
         for (let i = 0; i < MAX_SHOCK_RINGS; i++) {
           const ring = shockRingPool[i];
           if (!ring.active) continue;
@@ -2039,6 +2220,7 @@
           ctx.stroke();
         }
 
+        // 4D. 260 顆奇點漩渦星塵粒子
         const hoverBoost = !isApertureOpen ? (1 + (1 - distFromCenter) * 1.45) : 1.0;
         const ambientAlphaMult = isApertureOpen ? 0.62 : 1.0;
         const openOrbitBoost = 0.85 + burstBoost * 6 + (isRunning ? 0.65 : 0);
@@ -2072,6 +2254,7 @@
           ctx.drawImage(p.sprite, x - halfS, y - halfS, p.drawSize, p.drawSize);
         }
 
+        // 4E. 520 顆超新星大爆發粒子物件池
         for (let i = 0; i < MAX_BURST_PARTICLES; i++) {
           const ep = burstPool[i];
           if (!ep.active) continue;
@@ -2163,7 +2346,7 @@
       }
 
       function formatTimeParts(ms) {
-        const safeMs = Math.max(0, Math.floor(ms));
+        const safeMs = Math.max(0, Math.floor(safeFiniteNumber(ms, 0)));
         const totalSeconds = Math.floor(safeMs / 1000);
         const hours = Math.floor(totalSeconds / 3600);
         const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -2178,7 +2361,7 @@
       }
 
       function updateRingProgress(ratio) {
-        const clamped = Math.max(0, Math.min(1, ratio));
+        const clamped = Math.max(0, Math.min(1, safeFiniteNumber(ratio, 0)));
         const offsetStr = (CIRCUMFERENCE * (1 - clamped)).toFixed(2);
         if (offsetStr !== cachedDashOffset) {
           cachedDashOffset = offsetStr;
@@ -2262,35 +2445,39 @@
       // ==========================================
       // 8. 電影級光圈展開與收合控制
       // ==========================================
-      function openAperture(instant = false) {
+      function revealExpandedHUD() {
+        irisSvg.classList.remove('engaging-lock');
+        irisSvg.classList.add('aperture-opened');
+        launchPrompt.classList.add('opacity-0', 'translate-y-3');
+
+        timerDisplayPanel.classList.remove('opacity-0', 'scale-90', 'pointer-events-none');
+        timerDisplayPanel.classList.add('opacity-100', 'scale-100');
+
+        topBar.classList.remove('opacity-0', '-translate-y-4', 'pointer-events-none');
+        middleControls.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+        bottomControls.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+
+        renderDisplay();
+        updateControlButtonsUI();
+      }
+
+      function openAperture(instantRestore = false) {
         if (isApertureOpen) return;
         isApertureOpen = true;
 
-        const revealHUD = () => {
-          irisSvg.classList.remove('engaging-lock');
-          irisSvg.classList.add('aperture-opened');
-          launchPrompt.classList.add('opacity-0', 'translate-y-3');
-
-          timerDisplayPanel.classList.remove('opacity-0', 'scale-90', 'pointer-events-none');
-          timerDisplayPanel.classList.add('opacity-100', 'scale-100');
-
-          topBar.classList.remove('opacity-0', '-translate-y-4', 'pointer-events-none');
-          middleControls.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
-          bottomControls.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
-
-          renderDisplay();
-          updateControlButtonsUI();
-        };
-
-        if (instant) {
-          revealHUD();
-        } else {
-          burstBoost = 1.0;
-          irisSvg.classList.add('engaging-lock');
-          audio.playIrisOpen();
-          triggerSupernovaParticleSpectacle(1.0);
-          setTimeout(revealHUD, 105);
+        if (instantRestore) {
+          revealExpandedHUD();
+          return;
         }
+
+        burstBoost = 1.0;
+        irisSvg.classList.add('engaging-lock');
+        audio.playIrisOpen();
+        triggerSupernovaParticleSpectacle(1.0);
+
+        setTimeout(() => {
+          revealExpandedHUD();
+        }, 105);
       }
 
       function closeAperture() {
@@ -2362,7 +2549,7 @@
 
       async function requestScreenWakeLock() {
         try {
-          if ('wakeLock' in navigator && !wakeLockSentinel) {
+          if (typeof navigator !== 'undefined' && 'wakeLock' in navigator && navigator.wakeLock && !wakeLockSentinel) {
             wakeLockSentinel = await navigator.wakeLock.request('screen');
             wakeLockSentinel.addEventListener('release', () => {
               wakeLockSentinel = null;
@@ -2383,7 +2570,11 @@
       }
 
       function getNativeFullscreenElement() {
-        return document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
+        try {
+          return document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
+        } catch (e) {
+          return null;
+        }
       }
 
       async function enterFullscreenMode() {
@@ -2494,7 +2685,7 @@
       // ==========================================
       // 10. 三段式音效開關、模式切換與時間設定
       // ==========================================
-      function syncSoundModeUI(currentMode) {
+      function applySoundModeUI(currentMode) {
         iconSoundFull.classList.add('hidden');
         iconSoundUiOnly.classList.add('hidden');
         iconSoundOff.classList.add('hidden');
@@ -2504,13 +2695,13 @@
           soundModeShortLabel.textContent = '每秒音';
           soundToggleBtn.title = '音效：全開（含每秒）';
           soundToggleBtn.classList.add('border-purple-300/60');
-          soundToggleBtn.classList.remove('border-purple-300/15', 'opacity-65');
+          soundToggleBtn.classList.remove('border-purple-300/15', 'border-purple-300/45', 'opacity-65');
         } else if (currentMode === 'ui_only') {
           iconSoundUiOnly.classList.remove('hidden');
           soundModeShortLabel.textContent = '僅操作';
           soundToggleBtn.title = '音效：僅操作與結束（關閉每秒）';
           soundToggleBtn.classList.add('border-purple-300/45');
-          soundToggleBtn.classList.remove('border-purple-300/15', 'opacity-65');
+          soundToggleBtn.classList.remove('border-purple-300/60', 'border-purple-300/15', 'opacity-65');
         } else {
           iconSoundOff.classList.remove('hidden');
           soundModeShortLabel.textContent = '靜音';
@@ -2522,8 +2713,9 @@
 
       soundToggleBtn.addEventListener('click', () => {
         const currentMode = audio.cycleMode();
-        syncSoundModeUI(currentMode);
+        applySoundModeUI(currentMode);
         persistTimerState();
+
         if (currentMode === 'full') {
           showToast('音效：全開（含每秒計時脈衝）');
         } else if (currentMode === 'ui_only') {
@@ -2546,19 +2738,15 @@
 
         if (mode === 'countdown') {
           modeIndicator.style.transform = 'translate3d(0, 0, 0)';
-          tabCountdown.classList.remove('text-purple-300/60');
-          tabCountdown.classList.add('text-purple-100');
-          tabStopwatch.classList.remove('text-purple-100');
-          tabStopwatch.classList.add('text-purple-300/60');
+          tabCountdown.classList.replace('text-purple-300/60', 'text-purple-100');
+          tabStopwatch.classList.replace('text-purple-100', 'text-purple-300/60');
 
           countdownSetupPanel.classList.remove('hidden');
           stopwatchLapsPanel.classList.add('hidden');
         } else {
           modeIndicator.style.transform = 'translate3d(calc(100% + 4px), 0, 0)';
-          tabStopwatch.classList.remove('text-purple-300/60');
-          tabStopwatch.classList.add('text-purple-100');
-          tabCountdown.classList.remove('text-purple-100');
-          tabCountdown.classList.add('text-purple-300/60');
+          tabStopwatch.classList.replace('text-purple-300/60', 'text-purple-100');
+          tabCountdown.classList.replace('text-purple-100', 'text-purple-300/60');
 
           countdownSetupPanel.classList.add('hidden');
           stopwatchLapsPanel.classList.remove('hidden');
@@ -2566,14 +2754,14 @@
 
         renderDisplay();
         updateControlButtonsUI();
-        updateDocumentTitle();
         if (!silent) {
+          updateDocumentTitle(true);
           persistTimerState();
         }
       }
 
-      tabCountdown.addEventListener('click', () => switchMode('countdown', false));
-      tabStopwatch.addEventListener('click', () => switchMode('stopwatch', false));
+      tabCountdown.addEventListener('click', () => switchMode('countdown'));
+      tabStopwatch.addEventListener('click', () => switchMode('stopwatch'));
 
       function updatePresetHighlights(totalSecs) {
         presetTimeBtns.forEach((btn) => {
@@ -2587,9 +2775,9 @@
       }
 
       function applyCountdownDuration(h, m, s) {
-        const clampedH = Math.max(0, Math.min(99, Math.floor(Number(h) || 0)));
-        const clampedM = Math.max(0, Math.min(59, Math.floor(Number(m) || 0)));
-        const clampedS = Math.max(0, Math.min(59, Math.floor(Number(s) || 0)));
+        const clampedH = Math.max(0, Math.min(99, Math.floor(safeFiniteNumber(h, 0))));
+        const clampedM = Math.max(0, Math.min(59, Math.floor(safeFiniteNumber(m, 0))));
+        const clampedS = Math.max(0, Math.min(59, Math.floor(safeFiniteNumber(s, 0))));
 
         targetHours = clampedH;
         targetMinutes = clampedM;
@@ -2605,14 +2793,16 @@
         if (isRunning) {
           isRunning = false;
         }
-        endTimestamp = null;
+        countdownEndWallMs = null;
+        hasCompletedCurrentRun = false;
+        syncBackgroundMonitor();
         irisSvg.classList.remove('alarm-active');
         countdownTotalMs = totalSecs * 1000;
         countdownRemainingMs = countdownTotalMs;
         lastCountdownWholeSec = null;
         renderDisplay();
         updateControlButtonsUI();
-        updateDocumentTitle();
+        updateDocumentTitle(true);
         persistTimerState();
       }
 
@@ -2651,7 +2841,7 @@
       presetTimeBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
           audio.playUiClick(780);
-          const totalSecs = Number(btn.dataset.secs) || 0;
+          const totalSecs = safeFiniteNumber(btn.dataset.secs, 0);
           const h = Math.floor(totalSecs / 3600);
           const m = Math.floor((totalSecs % 3600) / 60);
           const s = totalSecs % 60;
@@ -2660,7 +2850,7 @@
       });
 
       // ==========================================
-      // 11. 開始 / 暫停 / 重設 / 分圈控制 (錨定真實系統時間戳)
+      // 11. 開始 / 暫停 / 重設 / 分圈控制 (錨定真實系統時間戳與背景監控)
       // ==========================================
       function startTimer() {
         if (isRunning) return;
@@ -2676,19 +2866,21 @@
           if (countdownRemainingMs <= 0) {
             countdownRemainingMs = countdownTotalMs;
           }
-          endTimestamp = wallNow + countdownRemainingMs;
+          countdownEndWallMs = wallNow + countdownRemainingMs;
           lastCountdownWholeSec = Math.ceil(countdownRemainingMs / 1000);
+          hasCompletedCurrentRun = false;
           requestSystemNotificationPermission();
         } else {
-          startTimestamp = wallNow - stopwatchElapsedMs;
+          stopwatchStartWallMs = wallNow - stopwatchElapsedMs;
           lastStopwatchWholeSec = Math.floor(stopwatchElapsedMs / 1000);
         }
 
         audio.playUiClick(840, 0.08);
         irisSvg.classList.remove('alarm-active');
         isRunning = true;
+        syncBackgroundMonitor();
         updateControlButtonsUI();
-        updateDocumentTitle();
+        updateDocumentTitle(true);
         persistTimerState();
       }
 
@@ -2697,18 +2889,21 @@
         syncRealWallClock(false);
         audio.playUiClick(500, 0.08);
         isRunning = false;
-        endTimestamp = null;
-        startTimestamp = null;
+        countdownEndWallMs = null;
+        stopwatchStartWallMs = null;
+        syncBackgroundMonitor();
         updateControlButtonsUI();
-        updateDocumentTitle();
+        updateDocumentTitle(true);
         persistTimerState();
       }
 
       function resetTimer() {
         audio.playUiClick(440, 0.09);
         isRunning = false;
-        endTimestamp = null;
-        startTimestamp = null;
+        countdownEndWallMs = null;
+        stopwatchStartWallMs = null;
+        hasCompletedCurrentRun = false;
+        syncBackgroundMonitor();
         irisSvg.classList.remove('alarm-active');
 
         if (mode === 'countdown') {
@@ -2723,7 +2918,7 @@
 
         renderDisplay();
         updateControlButtonsUI();
-        updateDocumentTitle();
+        updateDocumentTitle(true);
         persistTimerState();
       }
 
@@ -2738,7 +2933,7 @@
       resetBtn.addEventListener('click', resetTimer);
 
       function renderLaps() {
-        if (laps.length === 0) {
+        if (!Array.isArray(laps) || laps.length === 0) {
           lapsList.innerHTML = `<li class="py-3 text-center text-purple-300/45 font-sans">尚無分圈紀錄，計時中可點擊「分圈」</li>`;
           return;
         }
@@ -2758,9 +2953,6 @@
 
       lapBtn.addEventListener('click', () => {
         if (mode !== 'stopwatch' || stopwatchElapsedMs === 0) return;
-        if (isRunning) {
-          syncRealWallClock(false);
-        }
         audio.playLapCapture();
 
         const prevTotal = laps.length > 0 ? laps[0].totalMs : 0;
@@ -2777,7 +2969,7 @@
       });
 
       // ==========================================
-      // 12. 啟動時還原背景 / 關閉前的計時進度
+      // 12. 啟動時從儲存區瞬時恢復計時進度 (驗證所有數字防止 NaN)
       // ==========================================
       function restorePersistedState() {
         try {
@@ -2786,52 +2978,68 @@
           const saved = JSON.parse(raw);
           if (!saved || typeof saved !== 'object') return;
 
-          if (saved.soundMode && ['full', 'ui_only', 'muted'].includes(saved.soundMode)) {
+          if (saved.soundMode === 'full' || saved.soundMode === 'ui_only' || saved.soundMode === 'muted') {
             audio.soundMode = saved.soundMode;
-            syncSoundModeUI(audio.soundMode);
+            applySoundModeUI(saved.soundMode);
           }
 
-          targetHours = Math.max(0, Math.min(99, Math.floor(Number(saved.targetHours) || 0)));
-          targetMinutes = Math.max(0, Math.min(59, Math.floor(Number(saved.targetMinutes) || 0)));
-          targetSeconds = Math.max(0, Math.min(59, Math.floor(Number(saved.targetSeconds) || 0)));
+          targetHours = Math.max(0, Math.min(99, Math.floor(safeFiniteNumber(saved.targetHours, 0))));
+          targetMinutes = Math.max(0, Math.min(59, Math.floor(safeFiniteNumber(saved.targetMinutes, 0))));
+          targetSeconds = Math.max(0, Math.min(59, Math.floor(safeFiniteNumber(saved.targetSeconds, 0))));
+
           hoursInput.value = targetHours;
           minutesInput.value = targetMinutes;
           secondsInput.value = targetSeconds;
 
-          countdownTotalMs = Math.max(0, Number(saved.countdownTotalMs) || (targetHours * 3600 + targetMinutes * 60 + targetSeconds) * 1000);
-          countdownRemainingMs = Math.max(0, Number(saved.countdownRemainingMs) || 0);
-          stopwatchElapsedMs = Math.max(0, Number(saved.stopwatchElapsedMs) || 0);
-          laps = Array.isArray(saved.laps) ? saved.laps : [];
-          updatePresetHighlights(Math.floor(countdownTotalMs / 1000));
-          renderLaps();
+          const totalSecs = targetHours * 3600 + targetMinutes * 60 + targetSeconds;
+          updatePresetHighlights(totalSecs);
+
+          countdownTotalMs = Math.max(0, safeFiniteNumber(saved.countdownTotalMs, totalSecs * 1000));
+          countdownRemainingMs = Math.max(0, Math.min(countdownTotalMs, safeFiniteNumber(saved.countdownRemainingMs, countdownTotalMs)));
+          stopwatchElapsedMs = Math.max(0, safeFiniteNumber(saved.stopwatchElapsedMs, 0));
+
+          if (Array.isArray(saved.laps)) {
+            laps = saved.laps
+              .filter((item) => item && typeof item === 'object')
+              .map((item, idx) => ({
+                index: Math.max(1, Math.floor(safeFiniteNumber(item.index, saved.laps.length - idx))),
+                splitMs: Math.max(0, safeFiniteNumber(item.splitMs, 0)),
+                totalMs: Math.max(0, safeFiniteNumber(item.totalMs, 0))
+              }));
+            renderLaps();
+          }
 
           const savedMode = saved.mode === 'stopwatch' ? 'stopwatch' : 'countdown';
           switchMode(savedMode, true);
 
           const wallNow = Date.now();
           let shouldAutoOpen = false;
+          const rawEndWallMs = safeFiniteNumber(saved.countdownEndWallMs, NaN);
+          const rawStartWallMs = safeFiniteNumber(saved.stopwatchStartWallMs, NaN);
 
           if (saved.isRunning) {
-            if (savedMode === 'countdown' && saved.endTimestamp) {
-              const remaining = saved.endTimestamp - wallNow;
+            if (savedMode === 'countdown' && Number.isFinite(rawEndWallMs)) {
+              const remaining = rawEndWallMs - wallNow;
               if (remaining > 0) {
                 countdownRemainingMs = remaining;
-                endTimestamp = saved.endTimestamp;
+                countdownEndWallMs = rawEndWallMs;
                 lastCountdownWholeSec = Math.ceil(remaining / 1000);
+                hasCompletedCurrentRun = false;
                 isRunning = true;
                 shouldAutoOpen = true;
               } else {
                 countdownRemainingMs = 0;
-                endTimestamp = null;
+                countdownEndWallMs = null;
+                hasCompletedCurrentRun = true;
                 isRunning = false;
                 shouldAutoOpen = true;
                 irisSvg.classList.add('alarm-active');
                 const { mainStr } = formatTimeParts(countdownTotalMs);
                 setTimeout(() => showToast(`倒數計時 (${mainStr}) 已於背景完成！`), 250);
               }
-            } else if (savedMode === 'stopwatch' && saved.startTimestamp) {
-              stopwatchElapsedMs = Math.max(0, wallNow - saved.startTimestamp);
-              startTimestamp = saved.startTimestamp;
+            } else if (savedMode === 'stopwatch' && Number.isFinite(rawStartWallMs)) {
+              stopwatchElapsedMs = Math.max(0, wallNow - rawStartWallMs);
+              stopwatchStartWallMs = rawStartWallMs;
               lastStopwatchWholeSec = Math.floor(stopwatchElapsedMs / 1000);
               isRunning = true;
               shouldAutoOpen = true;
@@ -2846,8 +3054,9 @@
 
           renderDisplay();
           updateControlButtonsUI();
-          updateDocumentTitle();
+          updateDocumentTitle(true);
           persistTimerState();
+          syncBackgroundMonitor();
 
           if (shouldAutoOpen) {
             openAperture(true);
@@ -2857,6 +3066,7 @@
 
       restorePersistedState();
       renderDisplay();
+      lastFrameTimestamp = performance.now();
       requestAnimationFrame(masterRenderLoop);
     }
 
